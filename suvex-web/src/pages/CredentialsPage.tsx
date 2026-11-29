@@ -37,6 +37,7 @@ export function CredentialsPage() {
     try {
       const list = await api.listCredentials()
       setItems(list)
+      setRevealed({})
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '加载凭据库失败', 'error')
     } finally {
@@ -47,6 +48,20 @@ export function CredentialsPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  // Auto-clear revealed secrets when tab is hidden or after 60s
+  useEffect(() => {
+    if (Object.keys(revealed).length === 0) return
+    const timer = window.setTimeout(() => setRevealed({}), 60_000)
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') setRevealed({})
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [revealed])
 
   const handleReveal = async (id: string) => {
     if (revealed[id]) {
@@ -104,6 +119,12 @@ export function CredentialsPage() {
   const handleDelete = async (id: string) => {
     try {
       await api.deleteCredential(id)
+      setRevealed((prev) => {
+        if (!(id in prev)) return prev
+        const next = { ...prev }
+        delete next[id]
+        return next
+      })
       push('凭据已删除', 'default')
       await load()
     } catch (err) {
@@ -200,9 +221,14 @@ export function CredentialsPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => {
-                          void navigator.clipboard.writeText(plain)
-                          push('凭据已复制', 'success')
+                        onClick={async () => {
+                          try {
+                            if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
+                            await navigator.clipboard.writeText(plain)
+                            push('凭据已复制', 'success')
+                          } catch {
+                            push('当前环境不支持自动复制，请手动选中复制', 'error')
+                          }
                         }}
                       >
                         <Copy className="h-3.5 w-3.5" />
@@ -244,10 +270,10 @@ export function CredentialsPage() {
                 onChange={setKind}
                 className="w-full"
                 options={[
-                  { value: 'password', label: 'Password' },
-                  { value: 'token', label: 'API Token / JWT' },
-                  { value: 'ssh_key', label: 'SSH Key' },
-                  { value: 'cookie', label: 'Session Cookie' },
+                  { value: 'password', label: '口令 (password)' },
+                  { value: 'hash', label: '哈希 (hash)' },
+                  { value: 'ticket', label: '票据 / Cookie (ticket)' },
+                  { value: 'key', label: '密钥 / Token (key)' },
                 ]}
               />
             </div>

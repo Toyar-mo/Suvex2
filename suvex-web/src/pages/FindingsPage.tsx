@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Bot,
@@ -48,7 +48,15 @@ import {
 import { cn } from '@/lib/cn'
 
 const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
-const STATUSES: FindingStatus[] = ['new', 'confirmed', 'fixed', 'closed', 'false_positive']
+const STATUSES: FindingStatus[] = ['new', 'confirmed', 'fixed', 'retesting', 'closed', 'false_positive']
+const FINDING_TRANSITIONS: Record<FindingStatus, FindingStatus[]> = {
+  new: ['confirmed', 'false_positive'],
+  confirmed: ['fixed', 'false_positive', 'new'],
+  fixed: ['retesting', 'closed', 'confirmed'],
+  retesting: ['closed', 'confirmed'],
+  closed: ['confirmed'],
+  false_positive: ['new', 'confirmed'],
+}
 
 export function FindingsPage() {
   const [searchParams] = useSearchParams()
@@ -73,11 +81,14 @@ export function FindingsPage() {
   const [verCtx, setVerCtx] = useState<VerificationContextOut | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [statusNote, setStatusNote] = useState('')
+  const [batchNote, setBatchNote] = useState('')
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [launchingAgent, setLaunchingAgent] = useState(false)
   const [copiedPoc, setCopiedPoc] = useState(false)
+  const loadSeqRef = useRef(0)
 
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current
     setLoading(true)
     try {
       const params = {
@@ -91,13 +102,15 @@ export function FindingsPage() {
         api.listFindingGroups(params).catch(() => []),
         api.getFindingStats({ scanId }).catch(() => null),
       ])
+      if (seq !== loadSeqRef.current) return
       setItems(list)
       setGroups(grps)
       setStats(st)
     } catch (err) {
+      if (seq !== loadSeqRef.current) return
       push(err instanceof ApiClientError ? err.message : '加载漏洞列表失败', 'error')
     } finally {
-      setLoading(false)
+      if (seq === loadSeqRef.current) setLoading(false)
     }
   }, [push, query, scanId, severity, status])
 
@@ -131,6 +144,10 @@ export function FindingsPage() {
 
   const handleTransition = async (nextStatus: FindingStatus) => {
     if (!detail) return
+    if (nextStatus === 'false_positive' && !statusNote.trim()) {
+      push('标记为「误报」时必须先填写研判理由', 'error')
+      return
+    }
     setUpdatingStatus(true)
     try {
       await api.updateFindingsStatus([detail.id], nextStatus, statusNote.trim() || undefined)
@@ -146,10 +163,22 @@ export function FindingsPage() {
 
   const handleBatchStatus = async (nextStatus: FindingStatus) => {
     if (selectedIds.length === 0) return
+    if (nextStatus === 'false_positive' && !batchNote.trim()) {
+      push('批量标为「误报」前，请先在批量操作栏填写误报理由', 'error')
+      return
+    }
     try {
-      const res = await api.updateFindingsStatus(selectedIds, nextStatus)
-      push(`已批量更新 ${res.changed} 条漏洞为「${FINDING_STATUS_META[nextStatus].label}」`, 'success')
+      const res = await api.updateFindingsStatus(
+        selectedIds,
+        nextStatus,
+        batchNote.trim() || undefined,
+      )
+      push(
+        `已批量更新 ${res.changed} 条漏洞为「${FINDING_STATUS_META[nextStatus].label}」${res.skipped > 0 ? `（跳过 ${res.skipped} 条）` : ''}`,
+        'success',
+      )
       setSelectedIds([])
+      setBatchNote('')
       await load()
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '批量更新失败', 'error')
@@ -230,6 +259,7 @@ export function FindingsPage() {
                 scanId,
                 severity: severity || undefined,
                 status: status || undefined,
+                q: query.trim() || undefined,
               })}
               target="_blank"
               rel="noreferrer"
@@ -240,17 +270,18 @@ export function FindingsPage() {
               </Button>
             </a>
             <a
-              href={api.getFindingsExportUrl('json', {
+              href={api.getFindingsExportUrl('csv', {
                 scanId,
                 severity: severity || undefined,
                 status: status || undefined,
+                q: query.trim() || undefined,
               })}
               target="_blank"
               rel="noreferrer"
             >
               <Button variant="secondary" size="sm">
                 <Download className="h-3.5 w-3.5" />
-                JSON
+                CSV
               </Button>
             </a>
           </>
@@ -285,8 +316,16 @@ export function FindingsPage() {
 
       {/* Bulk Action Bar */}
       {selectedIds.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-editorial border border-accent/30 bg-accent-soft/50 px-4 py-2.5 text-xs">
-          <span className="font-medium text-ink">已选择 {selectedIds.length} 条漏洞</span>
+        <div className="mb-4 flex flex-col gap-2 rounded-editorial border border-accent/30 bg-accent-soft/50 px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium text-ink">已选择 {selectedIds.length} 条漏洞</span>
+            <Input
+              value={batchNote}
+              onChange={(e) => setBatchNote(e.target.value)}
+              placeholder="批量流转备注（标为误报时必填）…"
+              className="h-7 w-64 text-xs"
+            />
+          </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {STATUSES.map((st) => (
               <Button
@@ -298,7 +337,14 @@ export function FindingsPage() {
                 标为{FINDING_STATUS_META[st].label}
               </Button>
             ))}
-            <Button size="sm" variant="ghost" onClick={() => setSelectedIds([])}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setSelectedIds([])
+                setBatchNote('')
+              }}
+            >
               取消
             </Button>
           </div>
@@ -404,6 +450,12 @@ export function FindingsPage() {
                         {g.instanceCount} 条实例 · 波及 {g.targetCount} 个目标
                       </span>
                     </div>
+                    {g.targets.length > 0 && (
+                      <p className="mt-1.5 truncate font-mono text-[11px] text-ink-muted">
+                        涉及目标：{g.targets.slice(0, 4).join('、')}
+                        {g.targets.length > 4 ? ` 等 ${g.targets.length} 个` : ''}
+                      </p>
+                    )}
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {g.findingIds.slice(0, 6).map((fid, i) => (
                         <button
@@ -412,7 +464,7 @@ export function FindingsPage() {
                           onClick={() => void openDetail(fid)}
                           className="rounded border border-line bg-subtle px-2 py-0.5 font-mono text-[11px] text-ink-secondary hover:border-accent hover:text-ink"
                         >
-                          {g.targets[i] || fid}
+                          实例 #{i + 1} · {fid.slice(-6)}
                         </button>
                       ))}
                     </div>
@@ -535,22 +587,33 @@ export function FindingsPage() {
                 <Input
                   value={statusNote}
                   onChange={(e) => setStatusNote(e.target.value)}
-                  placeholder="可选：填写研判备注或修复单号…"
+                  placeholder="填写研判备注或修复单号（标为「误报」时必填）…"
                   className="mb-2.5 h-8 text-xs"
                 />
                 <div className="flex flex-wrap gap-1.5">
-                  {STATUSES.map((st) => (
-                    <Button
-                      key={st}
-                      size="sm"
-                      variant={detail.status === st ? 'primary' : 'secondary'}
-                      loading={updatingStatus}
-                      disabled={detail.status === st}
-                      onClick={() => void handleTransition(st)}
-                    >
-                      {FINDING_STATUS_META[st].label}
-                    </Button>
-                  ))}
+                  {STATUSES.map((st) => {
+                    const isCurrent = detail.status === st
+                    const allowed = (FINDING_TRANSITIONS[detail.status] || []).includes(st)
+                    return (
+                      <Button
+                        key={st}
+                        size="sm"
+                        variant={isCurrent ? 'primary' : 'secondary'}
+                        loading={updatingStatus}
+                        disabled={isCurrent || !allowed}
+                        title={
+                          isCurrent
+                            ? '当前状态'
+                            : !allowed
+                              ? `不允许从「${FINDING_STATUS_META[detail.status]?.label || detail.status}」直接流转到「${FINDING_STATUS_META[st].label}」`
+                              : undefined
+                        }
+                        onClick={() => void handleTransition(st)}
+                      >
+                        {FINDING_STATUS_META[st].label}
+                      </Button>
+                    )
+                  })}
                 </div>
               </Card>
 

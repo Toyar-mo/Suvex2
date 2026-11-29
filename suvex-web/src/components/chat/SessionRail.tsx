@@ -313,6 +313,12 @@ export function SessionRail({
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-CN'))
   }, [activeSessions])
 
+  useEffect(() => {
+    if (projectFilter !== '__all__' && !projectNames.includes(projectFilter)) {
+      setProjectFilter('__all__')
+    }
+  }, [projectFilter, projectNames])
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     const base = tab === 'active' ? activeSessions : archivedSessions

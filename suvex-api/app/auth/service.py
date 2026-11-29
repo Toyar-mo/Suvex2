@@ -238,7 +238,8 @@ def create_user(db: Session, *, username: str, password: str, role: str) -> Admi
     """
     if role not in set(values(UserRole)):
         raise ApiError.validation(
-            {"role": f"应为 {'、'.join(values(UserRole))} 之一"}
+            "用户角色取值无效。",
+            {"role": f"应为 {'、'.join(values(UserRole))} 之一"},
         )
     return create_account(db, password, username=username, role=role)
 
@@ -253,7 +254,10 @@ def update_user_role(db: Session, user_id: str, role: str) -> AdminAccount:
     把一个 viewer 改成 viewer 是幂等的，不该被拦。
     """
     if role not in set(values(UserRole)):
-        raise ApiError.validation({"role": f"应为 {'、'.join(values(UserRole))} 之一"})
+        raise ApiError.validation(
+            "用户角色取值无效。",
+            {"role": f"应为 {'、'.join(values(UserRole))} 之一"},
+        )
 
     account = get_account_by_id(db, user_id)
     if account is None:

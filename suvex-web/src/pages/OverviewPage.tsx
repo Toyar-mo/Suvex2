@@ -312,11 +312,22 @@ export function OverviewPage() {
         api.getSystemTelemetry().catch(() => null),
       ])
       setOverview(ov)
-      setLiveActivity(ov.activity)
+      setLiveActivity((prev) => {
+        if (prev.length === 0) return ov.activity
+        const byId = new Map<string, ProjectedActivity>()
+        for (const ev of [...prev, ...ov.activity]) {
+          if (!byId.has(ev.id)) byId.set(ev.id, ev)
+        }
+        return Array.from(byId.values())
+          .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+          .slice(0, 12)
+      })
       setScans(sc.slice(0, 6))
       setQueue(q)
       setQuality(qual)
       setTelemetry(tel)
+    } catch {
+      // Transient polling errors should not raise unhandled promise rejections
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -463,7 +474,7 @@ export function OverviewPage() {
               <span className="tabular-nums text-ink-secondary">
                 运行中扫描{' '}
                 <strong className="text-ink">
-                  <KineticNumber value={metrics?.activeScans || 0} />
+                  <KineticNumber value={queue ? queue.running : (metrics?.activeScans || 0)} />
                 </strong>
                 {queue ? ` / 并发 ${queue.limit}（排队 ${queue.queued}）` : ''}
               </span>

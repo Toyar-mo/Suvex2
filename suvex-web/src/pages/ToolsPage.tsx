@@ -152,18 +152,30 @@ export function ToolsPage() {
   const [mcpJsonBearer, setMcpJsonBearer] = useState('')
   const [savingMcp, setSavingMcp] = useState(false)
   const [testingDraft, setTestingDraft] = useState(false)
+  const [mcpLoaded, setMcpLoaded] = useState(false)
 
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const [t, m, r] = await Promise.all([
-        api.getKernelTools().catch(() => null),
-        api.getMcpServers().catch(() => ({ servers: [] })),
-        api.getKernelRecipes().catch(() => null),
+      const [tRes, mRes, rRes] = await Promise.allSettled([
+        api.getKernelTools(),
+        api.getMcpServers(),
+        api.getKernelRecipes(),
       ])
-      setToolsData(t)
-      setMcpServers(m.servers)
-      setRecipesData(r)
+      if (tRes.status === 'fulfilled') setToolsData(tRes.value)
+      if (mRes.status === 'fulfilled') {
+        setMcpServers(mRes.value.servers)
+        setMcpLoaded(true)
+      } else {
+        setMcpLoaded(false)
+        push(
+          mRes.reason instanceof ApiClientError
+            ? `加载 MCP 列表失败：${mRes.reason.message}`
+            : '加载 MCP 连接清单失败（已禁用覆盖保存以防误清空）',
+          'error',
+        )
+      }
+      if (rRes.status === 'fulfilled') setRecipesData(rRes.value)
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '加载工具能力目录失败', 'error')
     } finally {
@@ -293,6 +305,9 @@ export function ToolsPage() {
     e.preventDefault()
     setSavingMcp(true)
     try {
+      if (!mcpLoaded) {
+        throw new Error('尚未成功加载现有 MCP 列表，请先点击刷新后再保存，避免覆盖清空既有配置')
+      }
       let incoming: McpServerIn[]
       if (mcpModalMode === 'json') {
         incoming = parseMcpJsonImport(mcpJsonRaw, mcpJsonBearer)

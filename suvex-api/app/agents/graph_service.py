@@ -163,11 +163,12 @@ def finish_intent(
     status: str,
     result: str = "",
     worker_session_id: str | None = None,
+    task_id: str | None = None,
 ) -> AgentIntent:
     if status not in INTENT_STATUSES or status == "running":
         raise ApiError.validation(f"非法意图结果：{status}")
     row = db.get(AgentIntent, intent_id)
-    if row is None:
+    if row is None or (task_id is not None and row.task_id != task_id):
         raise ApiError.not_found("意图不存在")
     if row.status != "running":
         raise ApiError.conflict("INTENT_NOT_RUNNING", "这条意图不在运行中")
@@ -193,12 +194,14 @@ def finish_intent(
     return row
 
 
-def prove_goal(db: Session, *, goal_id: str, evidence: str) -> AgentGoal:
+def prove_goal(
+    db: Session, *, goal_id: str, evidence: str, task_id: str | None = None
+) -> AgentGoal:
     text = (evidence or "").strip()
     if not text:
         raise ApiError.validation("标完成目标必须给证据")
     row = db.get(AgentGoal, goal_id)
-    if row is None:
+    if row is None or (task_id is not None and row.task_id != task_id):
         raise ApiError.not_found("目标不存在")
     if row.status == "abandoned":
         raise ApiError.conflict("GOAL_ABANDONED", "目标已放弃")
@@ -221,9 +224,11 @@ def prove_goal(db: Session, *, goal_id: str, evidence: str) -> AgentGoal:
     return row
 
 
-def cancel_intent(db: Session, *, intent_id: str, reason: str = "") -> AgentIntent:
+def cancel_intent(
+    db: Session, *, intent_id: str, reason: str = "", task_id: str | None = None
+) -> AgentIntent:
     row = db.get(AgentIntent, intent_id)
-    if row is None:
+    if row is None or (task_id is not None and row.task_id != task_id):
         raise ApiError.not_found("意图不存在")
     if row.status not in {"open", "running"}:
         raise ApiError.conflict("INTENT_CLOSED", "这条意图已经结束")

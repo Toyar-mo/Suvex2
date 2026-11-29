@@ -383,7 +383,10 @@ export const api = {
     ),
   getFindingRemediation: (findingId: string) =>
     request<RemediationOut>(`/findings/${encodeURIComponent(findingId)}/remediation`),
-  getFindingsExportUrl: (format: 'json' | 'sarif', params?: { scanId?: string; severity?: string; status?: string }) =>
+  getFindingsExportUrl: (
+    format: 'csv' | 'json' | 'sarif',
+    params?: { scanId?: string; severity?: string; status?: string; q?: string },
+  ) =>
     `${API_BASE}/findings/export${format === 'sarif' ? '/sarif' : ''}${qs(params || {})}`,
 
   /* Chat */
@@ -928,8 +931,10 @@ export const api = {
       body: fd,
     })
   },
-  pollChatLive: (sessionId: string, after = 0) =>
-    request<ChatLiveSnapshot>(`/chat/sessions/${encodeURIComponent(sessionId)}/live${qs({ after })}`),
+  pollChatLive: (sessionId: string, after = 0, signal?: AbortSignal) =>
+    request<ChatLiveSnapshot>(`/chat/sessions/${encodeURIComponent(sessionId)}/live${qs({ after })}`, {
+      signal,
+    }),
   getChatExportUrl: (sessionId: string) =>
     `${API_BASE}/chat/sessions/${encodeURIComponent(sessionId)}/export`,
 
@@ -1043,5 +1048,5 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ status, result }) },
     ),
   getMissionReport: (taskId: string) =>
-    request<Record<string, unknown>>(`/agent-tasks/${encodeURIComponent(taskId)}/report`),
+    request<string>(`/agent-tasks/${encodeURIComponent(taskId)}/report`),
 }

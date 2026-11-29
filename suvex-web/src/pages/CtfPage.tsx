@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -109,9 +109,20 @@ export function CtfPage() {
   const [providers, setProviders] = useState<ProviderOut[]>([])
   const [releasingEnvId, setReleasingEnvId] = useState<string | null>(null)
 
+  const loadReqSeqRef = useRef(0)
+  const postSolveTimerRef = useRef<number | null>(null)
+
+  const clearPostSolveTimer = useCallback(() => {
+    if (postSolveTimerRef.current !== null) {
+      window.clearTimeout(postSolveTimerRef.current)
+      postSolveTimerRef.current = null
+    }
+  }, [])
+
   const loadAll = useCallback(async () => {
+    const reqSeq = ++loadReqSeqRef.current
     try {
-      const [accs, comps, q, usg, race, mcp, kCfg, provs] = await Promise.all([
+      const [accs, comps, q, usg, race, mcp, kCfg, provs, chals] = await Promise.all([
         api.getKernelAccounts().catch(() => []),
         api.getKernelCompetitions().catch(() => []),
         api.getKernelQueue().catch(() => null),
@@ -120,7 +131,11 @@ export function CtfPage() {
         api.getMcpServers().catch(() => ({ servers: [] })),
         api.getKernelSettings().catch(() => null),
         api.listProviders().catch(() => []),
+        api.getKernelChallenges({
+          competitionId: selectedCompId || undefined,
+        }),
       ])
+      if (reqSeq !== loadReqSeqRef.current) return
       const sortedComps = [...comps].sort((a, b) => b.challengeCount - a.challengeCount)
       setAccounts(accs)
       setCompetitions(sortedComps)
@@ -130,17 +145,24 @@ export function CtfPage() {
       setMcpServers(mcp.servers)
       if (kCfg) setKernelSettings(kCfg)
       setProviders(provs)
-
-      const chals = await api.getKernelChallenges({
-        competitionId: selectedCompId || undefined,
-      })
       setChallenges(chals)
     } catch (err) {
+      if (reqSeq !== loadReqSeqRef.current) return
       push(err instanceof ApiClientError ? err.message : '加载 CTF 题板失败', 'error')
     } finally {
-      setLoading(false)
+      if (reqSeq === loadReqSeqRef.current) {
+        setLoading(false)
+      }
     }
   }, [push, selectedCompId])
+
+  const schedulePostSolveRefresh = useCallback(() => {
+    clearPostSolveTimer()
+    postSolveTimerRef.current = window.setTimeout(() => {
+      postSolveTimerRef.current = null
+      void loadAll()
+    }, 2500)
+  }, [clearPostSolveTimer, loadAll])
 
   useEffect(() => {
     void loadAll()
@@ -148,10 +170,18 @@ export function CtfPage() {
     return () => window.clearInterval(timer)
   }, [loadAll])
 
-  const hasBoundAccount = useMemo(
-    () => accounts.some((a) => a.status === 'active' && a.hasToken),
+  useEffect(() => {
+    setSelectedIds([])
+    clearPostSolveTimer()
+    return () => clearPostSolveTimer()
+  }, [selectedCompId, clearPostSolveTimer])
+
+  const activeAccounts = useMemo(
+    () => accounts.filter((a) => a.status === 'active' && a.hasToken),
     [accounts],
   )
+
+  const hasBoundAccount = activeAccounts.length > 0
 
   const ctf2McpMounted = useMemo(
     () =>
@@ -259,7 +289,7 @@ export function CtfPage() {
       setSelectedIds([])
       await loadAll()
       if (action === 'solve') {
-        window.setTimeout(() => void loadAll(), 2500)
+        schedulePostSolveRefresh()
       }
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '批量操作失败', 'error')
@@ -405,7 +435,7 @@ export function CtfPage() {
       push(res.message || `已将「${chal.title}」投入自动解题队列`, 'success')
       await loadAll()
       // 预检（如平台侧已解出 ALREADY_SOLVED）会在 1-2 秒内异步回写状态，补充一次快速刷新
-      window.setTimeout(() => void loadAll(), 2500)
+      schedulePostSolveRefresh()
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '启动解题失败', 'error')
     }
@@ -656,11 +686,11 @@ export function CtfPage() {
             <span>已绑定赛题平台 & MCP</span>
             <KeyRound className="h-3.5 w-3.5 text-ink-muted" />
           </div>
-          {accounts.length === 0 ? (
+          {activeAccounts.length === 0 ? (
             <p className="mt-2 text-xs text-ink-muted">尚未绑定平台 Agent Token / Access Key</p>
           ) : (
             <div className="mt-2 space-y-2">
-              {accounts.map((acc) => (
+              {activeAccounts.map((acc) => (
                 <div key={acc.id} className="flex items-center justify-between text-xs">
                   <div className="min-w-0">
                     <span className="font-medium text-ink">{acc.label}</span>

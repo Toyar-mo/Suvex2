@@ -774,7 +774,9 @@ async def exec_session_sandbox(
     timeout_raw = payload.get("timeoutSeconds")
     timeout_seconds = int(timeout_raw) if isinstance(timeout_raw, (int, float)) else 30
     try:
-        return await chat_sandbox.exec_quick(session, command, timeout_seconds=timeout_seconds)
+        return await chat_sandbox.exec_quick(
+            session, command, timeout_seconds=timeout_seconds, db=db
+        )
     except ValueError as exc:
         raise ApiError.validation(str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
@@ -1194,7 +1196,7 @@ def list_chat_approvals(
     return [
         ChatApprovalOut.model_validate(item)
         for item in approvals_mod.list_approvals(
-            db, created_by=identity.user_id or "", limit=min(max(limit, 1), 200), status=status
+            db, created_by=_owner(identity), limit=min(max(limit, 1), 200), status=status
         )
     ]
 

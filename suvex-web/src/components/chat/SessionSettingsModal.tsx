@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   BookOpen,
   CheckCircle2,
@@ -46,8 +46,15 @@ export function SessionSettingsModal({
   const [checkingMcp, setCheckingMcp] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  const activeSessionIdRef = useRef<string | null>(session?.id ?? null)
+  activeSessionIdRef.current = session?.id ?? null
+  const mcpProbeSeqRef = useRef(0)
+
   useEffect(() => {
+    mcpProbeSeqRef.current += 1
+    setCheckingMcp(false)
     if (!session) return
+    const sid = session.id
     setTitle(session.title || '')
     setProject(session.project || '')
     setRequireApproval(Boolean(session.requireApproval))
@@ -57,24 +64,36 @@ export function SessionSettingsModal({
 
     api
       .getMcpServers()
-      .then((res) => setAllMcps(res.servers))
+      .then((res) => {
+        if (activeSessionIdRef.current === sid) setAllMcps(res.servers)
+      })
       .catch(() => {})
     api
       .listSkills()
-      .then((res) => setAllSkills(res.categories.flatMap((c) => c.skills)))
+      .then((res) => {
+        if (activeSessionIdRef.current === sid) {
+          setAllSkills(res.categories.flatMap((c) => c.skills))
+        }
+      })
       .catch(() => {})
   }, [session])
 
   const handleCheckMcp = async () => {
     if (!session) return
+    const sid = session.id
+    const probeSeq = ++mcpProbeSeqRef.current
     setCheckingMcp(true)
     try {
-      const res = await api.getChatMcpStatus(session.id)
+      const res = await api.getChatMcpStatus(sid)
+      if (activeSessionIdRef.current !== sid || mcpProbeSeqRef.current !== probeSeq) return
       setMcpStatus(res)
     } catch (err) {
+      if (activeSessionIdRef.current !== sid || mcpProbeSeqRef.current !== probeSeq) return
       push(err instanceof ApiClientError ? err.message : '检测 MCP 连通状态失败', 'error')
     } finally {
-      setCheckingMcp(false)
+      if (activeSessionIdRef.current === sid && mcpProbeSeqRef.current === probeSeq) {
+        setCheckingMcp(false)
+      }
     }
   }
 

@@ -78,6 +78,10 @@ export const FINDING_STATUS_META: Record<FindingStatus, { label: string; badge: 
     label: '已修复',
     badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900',
   },
+  retesting: {
+    label: '复测中',
+    badge: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-900',
+  },
   closed: {
     label: '已关闭',
     badge: 'bg-stone-100 text-stone-600 border-stone-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700',
@@ -146,7 +150,7 @@ export const TARGET_KINDS: Array<{
   {
     id: 'artifact',
     label: '纯附件题目',
-    placeholder: '（可选填说明，无需地址）',
+    placeholder: '纯附件题无需填写地址（留空即可）',
     hint: '仅上传 ELF / Pcap / 密文包即可启动',
     defaultSkills: ['protocol', 'secrets'],
     skills: ['protocol', 'web', 'secrets', 'dependencies'],

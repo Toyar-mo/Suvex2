@@ -486,19 +486,33 @@ export function ActivityPage() {
   const endRef = useRef<HTMLDivElement | null>(null)
   const isProgrammaticScrollRef = useRef(false)
   const initialScrolledScanRef = useRef<string>('')
+  const autoSelectedOnceRef = useRef(false)
+
+  useEffect(() => {
+    const urlScan = searchParams.get('scan') || ''
+    if (urlScan && urlScan !== selectedScanId) {
+      autoSelectedOnceRef.current = true
+      setSelectedScanId(urlScan)
+    }
+  }, [searchParams, selectedScanId])
 
   useEffect(() => {
     api
       .listScans({ sort: 'recent', dir: 'desc' })
       .then((list) => {
         setScans(list)
-        if (!selectedScanId) {
-          const running = list.find((s) => s.status === 'running') || list[0]
-          if (running) setSelectedScanId(running.id)
+        if (!autoSelectedOnceRef.current) {
+          autoSelectedOnceRef.current = true
+          const initialUrlScan = searchParams.get('scan') || ''
+          if (!initialUrlScan) {
+            const running = list.find((s) => s.status === 'running') || list[0]
+            if (running) setSelectedScanId(running.id)
+          }
         }
       })
       .catch(() => {})
-  }, [selectedScanId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     let es: EventSource | null = null
@@ -549,7 +563,12 @@ export function ActivityPage() {
       })
       es.addEventListener('resync', () => {
         if (selectedScanId && active) {
-          void api.getRecentEvents(selectedScanId, 300).then((r) => setEvents(r.events))
+          void api
+            .getRecentEvents(selectedScanId, 300)
+            .then((r) => {
+              if (active) setEvents(r.events)
+            })
+            .catch(() => {})
         }
       })
     }
@@ -643,24 +662,24 @@ export function ActivityPage() {
     })
   }
 
+  const expandableEvents = useMemo(
+    () => filteredEvents.filter((ev) => ev.detail && Object.keys(ev.detail).length > 0),
+    [filteredEvents],
+  )
+
   const allExpanded =
-    filteredEvents.length > 0 && filteredEvents.every((ev) => expandedIds.has(ev.id))
+    expandableEvents.length > 0 && expandableEvents.every((ev) => expandedIds.has(ev.id))
 
   const handleToggleExpandAll = () => {
     if (allExpanded) {
       setExpandedIds(new Set())
     } else {
-      setExpandedIds(
-        new Set(
-          filteredEvents
-            .filter((ev) => ev.detail && Object.keys(ev.detail).length > 0)
-            .map((ev) => ev.id),
-        ),
-      )
+      setExpandedIds(new Set(expandableEvents.map((ev) => ev.id)))
     }
   }
 
   const handleScanChange = (id: string) => {
+    autoSelectedOnceRef.current = true
     setSelectedScanId(id)
     if (id) setSearchParams({ scan: id }, { replace: true })
     else setSearchParams({}, { replace: true })
@@ -928,7 +947,7 @@ export function ActivityPage() {
                 )}
                 <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line-subtle pt-2.5">
                   <Link
-                    to={`/scans/${encodeURIComponent(currentScan.id)}`}
+                    to={`/scans?id=${encodeURIComponent(currentScan.id)}`}
                     className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[11px] text-ink-secondary transition-colors hover:border-accent/50 hover:text-ink"
                   >
                     <ExternalLink className="h-3 w-3" />

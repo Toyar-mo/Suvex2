@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Download, FolderOpen, MessagesSquare, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { api, ApiClientError } from '@/lib/api'
@@ -12,16 +12,20 @@ export function FilesPage() {
   const [items, setItems] = useState<ChatFileItemOut[]>([])
   const [loading, setLoading] = useState(true)
   const [nameQuery, setNameQuery] = useState('')
+  const reqSeqRef = useRef(0)
 
   const load = useCallback(async () => {
+    const seq = ++reqSeqRef.current
     setLoading(true)
     try {
       const res = await api.listChatFiles({ name: nameQuery.trim() || undefined })
+      if (seq !== reqSeqRef.current) return
       setItems(res.items)
     } catch (err) {
+      if (seq !== reqSeqRef.current) return
       push(err instanceof ApiClientError ? err.message : '加载文件列表失败', 'error')
     } finally {
-      setLoading(false)
+      if (seq === reqSeqRef.current) setLoading(false)
     }
   }, [nameQuery, push])
 

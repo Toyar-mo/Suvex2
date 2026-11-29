@@ -103,7 +103,7 @@ def snapshot() -> dict:
         }
     snap = racer.snapshot()
     return {
-        "running": snap.get("running", False) and not _task_done(),
+        "running": not _task_done(),
         "models": snap.get("models", []),
         "challenges": snap.get("challenges", {}),
         "cost": snap.get("cost", {}),

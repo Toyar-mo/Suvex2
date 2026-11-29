@@ -431,18 +431,30 @@ async def exec_quick(
     command: str,
     *,
     timeout_seconds: int = 30,
+    db: Any | None = None,
 ) -> dict[str, Any]:
-    """供工作区抽屉直接执行一条受限超时的快捷诊断命令。"""
+    """供工作区抽屉直接执行一条受限超时的快捷诊断命令（遵守出站目标守卫）。"""
+    from types import SimpleNamespace
+
+    from app.chat import scope as chat_scope
     from app.kernel import runner
 
     cmd = (command or "").strip()
     if not cmd:
         raise ValueError("命令不能为空。")
+    ctx = SimpleNamespace(db=db, session=session)
+    blocked = chat_scope.reject_reason(ctx, text=cmd, tool="sandbox_exec")
+    if blocked:
+        raise ValueError(blocked)
+
     timeout = max(3, min(int(timeout_seconds or 30), 120))
     started = time.monotonic()
 
     def _run() -> tuple[Any, str]:
         sb = get_sandbox(session)
+        blocked_net = _apply_network_guard(ctx, sb)
+        if blocked_net:
+            raise ValueError(blocked_net)
         res = sb.shell(cmd, timeout=timeout)
         return res, getattr(sb, "name", "")
 

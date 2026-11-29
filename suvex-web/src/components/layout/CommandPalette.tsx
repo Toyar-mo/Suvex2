@@ -90,6 +90,7 @@ export function CommandPalette({
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing) return
       if (e.key === 'Escape') {
         onClose()
       } else if (e.key === 'ArrowDown') {

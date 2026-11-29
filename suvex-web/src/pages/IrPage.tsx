@@ -56,8 +56,8 @@ export function IrPage() {
     setLoading(true)
     try {
       const [comps, chals] = await Promise.all([
-        api.getKernelCompetitions().catch(() => []),
-        api.getKernelChallenges().catch(() => []),
+        api.getKernelCompetitions(),
+        api.getKernelChallenges(),
       ])
       setCompetitions(comps)
       setChallenges(chals)
@@ -75,13 +75,15 @@ export function IrPage() {
   const irTasks = useMemo(() => {
     const localCompIds = new Set(
       competitions
-        .filter((c) => c.kind === 'local' || c.kind === 'ir' || c.remoteId === 'local-review')
+        .filter((c) => c.kind === 'local' || c.kind === 'ir' || c.remoteId === 'local-reviews')
         .map((c) => c.id),
     )
     return challenges.filter(
       (c) =>
         localCompIds.has(c.competitionId) ||
+        c.canonicalCategory === 'ir' ||
         c.category.toLowerCase() === 'ir' ||
+        c.category.toLowerCase().startsWith('ir-') ||
         c.category.includes('应急'),
     )
   }, [challenges, competitions])
@@ -212,14 +214,17 @@ export function IrPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {irTasks.map((task) => {
             const st = CTF_STATUS_META[task.status] || CTF_STATUS_META.unsolved
-            const running = task.status === 'solving' || task.status === 'queued'
+            const running =
+              task.status === 'solving' ||
+              task.status === 'environment_ready' ||
+              task.status === 'submitting'
             return (
               <Card key={task.id} className="flex flex-col justify-between p-5">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Badge className="font-mono">IR</Badge>
-                      <Badge pulse={task.status === 'solving'} className={st.badge}>
+                      <Badge pulse={running} className={st.badge}>
                         {st.label}
                       </Badge>
                     </div>

@@ -863,6 +863,11 @@ export function ChatPage() {
   activeIdRef.current = activeId
   const detailReqSeqRef = useRef(0)
 
+  const searchParamsRef = useRef(searchParams)
+  searchParamsRef.current = searchParams
+
+  const streamingSessionIdRef = useRef<string | null>(null)
+
   const resumingSessionRef = useRef<string | null>(null)
   resumingSessionRef.current = resumingSessionId
 
@@ -935,7 +940,11 @@ export function ChatPage() {
       // 始终加载包含归档的完整清单，让「进行中 / 已归档」双标签计数实时准确
       const list = await api.listChatSessions(true)
       setSessions(list)
-      if (!activeIdRef.current && searchParams.get('new') !== '1') {
+      if (
+        !activeIdRef.current &&
+        !searchParamsRef.current.get('session') &&
+        searchParamsRef.current.get('new') !== '1'
+      ) {
         const firstActive = list.find((s) => !s.archived) || list[0]
         if (firstActive) {
           activeIdRef.current = firstActive.id
@@ -945,7 +954,7 @@ export function ChatPage() {
     } catch {
       // handled silently
     }
-  }, [searchParams])
+  }, [])
 
   const loadDetail = useCallback(
     async (id: string, opts?: { silent?: boolean }) => {
@@ -1036,15 +1045,19 @@ export function ChatPage() {
 
   // Synchronously isolate & reset all per-session state whenever activeId changes
   useEffect(() => {
-    // Abort any in-flight client stream from the previous session (server turn remains durable!)
-    abortRef.current?.abort()
-    abortRef.current = null
-    setStreamingSessionId(null)
-    setStreamPhase(null)
-    setStreamRound(null)
-    setStreamTool(null)
-    setStreamToolSec(null)
-    resetStreamBuffers(activeId)
+    const isActiveStreamForSession = Boolean(activeId && streamingSessionIdRef.current === activeId)
+    if (!isActiveStreamForSession) {
+      // Abort any in-flight client stream from the previous session (server turn remains durable!)
+      abortRef.current?.abort()
+      abortRef.current = null
+      streamingSessionIdRef.current = null
+      setStreamingSessionId(null)
+      setStreamPhase(null)
+      setStreamRound(null)
+      setStreamTool(null)
+      setStreamToolSec(null)
+      resetStreamBuffers(activeId)
+    }
     setContextInfo(null)
     setTodos([])
     setTurns([])
@@ -1055,7 +1068,7 @@ export function ChatPage() {
 
     if (activeId) {
       setDetail((prev) => (prev && prev.id === activeId ? prev : null))
-      void loadDetail(activeId)
+      void loadDetail(activeId, isActiveStreamForSession ? { silent: true } : undefined)
     } else {
       detailReqSeqRef.current += 1
       setDetail(null)
@@ -1232,7 +1245,7 @@ export function ChatPage() {
       let cursor = 0
       while (isStillCurrent()) {
         try {
-          const snap = await api.pollChatLive(sid, cursor)
+          const snap = await api.pollChatLive(sid, cursor, ctrl.signal)
           if (!isStillCurrent()) break
           if (snap.frames.length > 0) sawFrames = true
           cursor = snap.next
@@ -1675,16 +1688,17 @@ export function ChatPage() {
 
   const handleUploadFile = async (files: FileList | null) => {
     if (!files || files.length === 0) return
-    let targetSessionId = activeId
-    if (!targetSessionId) {
-      const created = await api.createChatSession({})
-      setSessions((prev) => [created, ...prev])
-      activeIdRef.current = created.id
-      setActiveId(created.id)
-      targetSessionId = created.id
-    }
     setUploading(true)
     try {
+      let targetSessionId = activeId
+      if (!targetSessionId) {
+        const created = await api.createChatSession({})
+        setSessions((prev) => [created, ...prev])
+        activeIdRef.current = created.id
+        setActiveId(created.id)
+        setSearchParams({ session: created.id }, { replace: true })
+        targetSessionId = created.id
+      }
       for (const file of Array.from(files)) {
         const out = await api.uploadChatAttachment(targetSessionId, file)
         if (activeIdRef.current === targetSessionId) {
@@ -1737,6 +1751,7 @@ export function ChatPage() {
     setInput('')
     setAttachments([])
     setShowScrollBottom(false)
+    streamingSessionIdRef.current = sid
     setStreamingSessionId(sid)
     setStreamPhase('正在连接模型…')
     setStreamRound(1)
@@ -1854,6 +1869,9 @@ export function ChatPage() {
         }
       }
     } finally {
+      if (streamingSessionIdRef.current === sid) {
+        streamingSessionIdRef.current = null
+      }
       setStreamingSessionId((cur) => (cur === sid ? null : cur))
       if (abortRef.current === ctrl) {
         abortRef.current = null
@@ -2726,9 +2744,16 @@ export function ChatPage() {
                             size="sm"
                             variant="ghost"
                             onClick={async () => {
-                              await api.deleteChatFile(activeId, f.path)
-                              setSessionFiles((prev) => prev.filter((x) => x.path !== f.path))
-                              push(`已删除 ${f.name}`, 'default')
+                              try {
+                                await api.deleteChatFile(activeId, f.path)
+                                setSessionFiles((prev) => prev.filter((x) => x.path !== f.path))
+                                push(`已删除 ${f.name}`, 'default')
+                              } catch (err) {
+                                push(
+                                  err instanceof ApiClientError ? err.message : '删除文件失败',
+                                  'error',
+                                )
+                              }
                             }}
                           >
                             <Trash2 className="h-3.5 w-3.5 text-ink-muted hover:text-red-600" />

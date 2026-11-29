@@ -133,6 +133,7 @@ def list_findings(
         deleted=deleted,
         sort=sort,
         direction=dir,
+        limit=limit,
     )
     # 走 `summaries` 而不是自己 map：它顺带把负责人名字批量装配好
     return service.summaries(db, findings)

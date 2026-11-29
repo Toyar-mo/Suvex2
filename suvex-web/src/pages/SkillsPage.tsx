@@ -59,16 +59,14 @@ export function SkillsPage() {
       if (usg) {
         setUsageMap(new Map(usg.items.map((i) => [i.name, i.loads])))
       }
-      if (!selectedName) {
-        const first = sk.categories[0]?.skills[0]?.name
-        if (first) setSelectedName(first)
-      }
+      const first = sk.categories[0]?.skills[0]?.name || null
+      setSelectedName((prev) => prev || first)
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '加载技能库失败', 'error')
     } finally {
       setLoading(false)
     }
-  }, [push, selectedName])
+  }, [push])
 
   useEffect(() => {
     void loadList()
@@ -79,19 +77,27 @@ export function SkillsPage() {
       setDetail(null)
       return
     }
+    let cancelled = false
     setLoadingDetail(true)
     setEditMode(false)
     api
       .getSkill(selectedName)
       .then((d) => {
+        if (cancelled) return
         setDetail(d)
         setDraftDesc(d.description)
         setDraftBody(d.body)
       })
       .catch((err) => {
+        if (cancelled) return
         push(err instanceof ApiClientError ? err.message : '读取技能正文失败', 'error')
       })
-      .finally(() => setLoadingDetail(false))
+      .finally(() => {
+        if (!cancelled) setLoadingDetail(false)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [push, selectedName])
 
   const filteredCategories = useMemo(() => {
@@ -288,11 +294,13 @@ export function SkillsPage() {
                         保存
                       </Button>
                     </>
-                  ) : (
+                  ) : detail.source !== 'builtin' ? (
                     <Button size="sm" variant="secondary" onClick={() => setEditMode(true)}>
                       <Edit3 className="h-3.5 w-3.5" />
                       编辑正文
                     </Button>
+                  ) : (
+                    <Badge className="text-[11px]">内置只读</Badge>
                   )}
                   {detail.source !== 'builtin' && (
                     <Button

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Bot,
@@ -30,15 +30,23 @@ import {
   Skeleton,
   Textarea,
 } from '@/components/ui/primitives'
+import { MarkdownView } from '@/components/ui/MarkdownView'
 import { cn } from '@/lib/cn'
+
+type FinishIntentStatus = 'done' | 'exhausted' | 'blocked' | 'stopped'
 
 const STATUS_BADGE: Record<string, string> = {
   open: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300',
   running: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300',
+  met: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300',
   proved: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300',
   done: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300',
   completed: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300',
+  exhausted: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300',
+  blocked: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300',
   failed: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300',
+  abandoned: 'border-line bg-subtle text-ink-muted',
+  stopped: 'border-line bg-subtle text-ink-muted',
   cancelled: 'border-line bg-subtle text-ink-muted',
 }
 
@@ -67,12 +75,13 @@ export function MissionsPage() {
   const [proveGoalId, setProveGoalId] = useState<string | null>(null)
   const [proveEvidence, setProveEvidence] = useState('')
   const [finishIntentId, setFinishIntentId] = useState<string | null>(null)
-  const [finishIntentStatus, setFinishIntentStatus] = useState<'done' | 'failed' | 'cancelled'>('done')
+  const [finishIntentStatus, setFinishIntentStatus] = useState<FinishIntentStatus>('done')
   const [finishIntentResult, setFinishIntentResult] = useState('')
   const [finishingIntent, setFinishingIntent] = useState(false)
 
   // Report Modal
-  const [reportData, setReportData] = useState<Record<string, unknown> | null>(null)
+  const [reportData, setReportData] = useState<string | null>(null)
+  const graphReqSeqRef = useRef(0)
 
   const loadMissions = useCallback(async () => {
     try {
@@ -90,18 +99,24 @@ export function MissionsPage() {
 
   const loadGraph = useCallback(
     async (id: string) => {
+      const reqSeq = ++graphReqSeqRef.current
       if (!id) {
         setGraph(null)
+        setLoadingGraph(false)
         return
       }
       setLoadingGraph(true)
       try {
         const g = await api.getMissionGraph(id)
+        if (reqSeq !== graphReqSeqRef.current) return
         setGraph(g)
       } catch (err) {
+        if (reqSeq !== graphReqSeqRef.current) return
         push(err instanceof ApiClientError ? err.message : '加载作战图失败', 'error')
       } finally {
-        setLoadingGraph(false)
+        if (reqSeq === graphReqSeqRef.current) {
+          setLoadingGraph(false)
+        }
       }
     },
     [push],
@@ -126,6 +141,7 @@ export function MissionsPage() {
 
   const handleSelect = (id: string) => {
     setSelectedId(id)
+    setNewIntentGoalId('')
     setSearchParams({ id }, { replace: true })
   }
 
@@ -188,8 +204,12 @@ export function MissionsPage() {
     if (!selectedId) return
     setRunningAction(true)
     try {
-      await api.runMission(selectedId)
-      push('多智能体自主编排引擎已启动执行', 'success')
+      const res = await api.runMission(selectedId)
+      if (res && res.started === false) {
+        push('当前作战任务未启动新的编排执行（可能已在运行中或无可调度目标）', 'default')
+      } else {
+        push('多智能体自主编排引擎已启动执行', 'success')
+      }
       await Promise.all([loadGraph(selectedId), loadMissions()])
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '启动编排失败', 'error')
@@ -418,7 +438,7 @@ export function MissionsPage() {
                             证据：{g.evidence}
                           </p>
                         )}
-                        {g.status !== 'proved' && (
+                        {g.status !== 'met' && g.status !== 'abandoned' && (
                           <Button
                             size="sm"
                             variant="ghost"
@@ -481,7 +501,7 @@ export function MissionsPage() {
                               查看 Worker 对话现场
                             </Link>
                           )}
-                          {it.status !== 'done' && it.status !== 'failed' && it.status !== 'cancelled' && (
+                          {it.status === 'running' && (
                             <Button
                               size="sm"
                               variant="ghost"
@@ -686,11 +706,12 @@ export function MissionsPage() {
             <label className="mb-1.5 block text-xs font-medium text-ink-secondary">结项状态</label>
             <Select
               value={finishIntentStatus}
-              onChange={(v) => setFinishIntentStatus(v as 'done' | 'failed' | 'cancelled')}
+              onChange={(v) => setFinishIntentStatus(v as FinishIntentStatus)}
               options={[
                 { value: 'done', label: '已完成 (done)' },
-                { value: 'failed', label: '执行失败 (failed)' },
-                { value: 'cancelled', label: '已取消 (cancelled)' },
+                { value: 'exhausted', label: '已穷尽 (exhausted)' },
+                { value: 'blocked', label: '已阻塞 (blocked)' },
+                { value: 'stopped', label: '已中止 (stopped)' },
               ]}
             />
           </div>
@@ -716,15 +737,15 @@ export function MissionsPage() {
 
       {/* Mission Report Modal */}
       <Modal
-        open={Boolean(reportData)}
+        open={reportData !== null}
         onClose={() => setReportData(null)}
         title="作战任务聚合战报"
         maxWidth="max-w-3xl"
       >
-        {reportData && (
-          <pre className="max-h-[65vh] overflow-auto rounded-lg border border-line bg-subtle p-4 font-mono text-xs text-ink">
-            {JSON.stringify(reportData, null, 2)}
-          </pre>
+        {reportData !== null && (
+          <div className="max-h-[65vh] overflow-auto rounded-lg border border-line bg-surface p-4">
+            <MarkdownView content={reportData} />
+          </div>
         )}
       </Modal>
     </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Activity,
@@ -85,8 +85,15 @@ export function ScansPage() {
   const [hintText, setHintText] = useState('')
   const [postingHint, setPostingHint] = useState(false)
   const [rerunning, setRerunning] = useState(false)
+  const [rerunTarget, setRerunTarget] = useState<
+    { mode: 'single'; scan: ScanOut } | { mode: 'batch'; ids: string[] } | null
+  >(null)
+  const [rerunAuthChecked, setRerunAuthChecked] = useState(false)
   const [writeup, setWriteup] = useState<WriteupOut | null>(null)
   const [loadingWriteup, setLoadingWriteup] = useState(false)
+
+  const activeScanIdRef = useRef<string | null>(null)
+  const openedUrlIdRef = useRef<string | null>(null)
 
   // New Scan Wizard State
   const [targetKind, setTargetKind] = useState<TargetKind>('url')
@@ -100,6 +107,47 @@ export function ScansPage() {
   const [uploadingFiles, setUploadingFiles] = useState(false)
   const [authChecked, setAuthChecked] = useState(false)
   const [creating, setCreating] = useState(false)
+
+  const isCtf2Shell = useCallback(
+    (scan: ScanOut) => scan.origin === 'ctf2' || Boolean(scan.target?.startsWith('ctf2:')),
+    [],
+  )
+
+  const findCtf2Challenge = useCallback(async (scan: ScanOut) => {
+    const remoteId = scan.target?.startsWith('ctf2:') ? scan.target.slice(5).trim() : ''
+    const allChallenges = await api.getKernelChallenges()
+    return allChallenges.find(
+      (c) => c.scanId === scan.id || (remoteId && (c.id === remoteId || c.remoteId === remoteId)),
+    )
+  }, [])
+
+  const openDetail = useCallback(async (scan: ScanOut) => {
+    activeScanIdRef.current = scan.id
+    setSelectedScan(scan)
+    setWriteup(null)
+    setHints([])
+    try {
+      const list = await api.getScanHints(scan.id)
+      if (activeScanIdRef.current === scan.id) {
+        setHints(list)
+      }
+    } catch {
+      // ignore hint load failure
+    }
+  }, [])
+
+  const closeDetail = useCallback(() => {
+    activeScanIdRef.current = null
+    openedUrlIdRef.current = null
+    setSelectedScan(null)
+    setHints([])
+    setWriteup(null)
+    if (searchParams.has('id')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('id')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   const loadScans = useCallback(async () => {
     try {
@@ -118,16 +166,30 @@ export function ScansPage() {
       setCtfQueue(cq)
 
       const urlId = searchParams.get('id')
-      if (urlId) {
+      if (!urlId) {
+        openedUrlIdRef.current = null
+      }
+      if (urlId && openedUrlIdRef.current !== urlId) {
         const match = list.find((s) => s.id === urlId)
-        if (match) setSelectedScan(match)
+        if (match) {
+          openedUrlIdRef.current = urlId
+          void openDetail(match)
+          return
+        }
+      }
+
+      if (activeScanIdRef.current) {
+        const refreshed = list.find((s) => s.id === activeScanIdRef.current)
+        if (refreshed) {
+          setSelectedScan(refreshed)
+        }
       }
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '加载扫描列表失败', 'error')
     } finally {
       setLoading(false)
     }
-  }, [push, query, searchParams, statusFilter])
+  }, [openDetail, push, query, searchParams, statusFilter])
 
   useEffect(() => {
     void loadScans()
@@ -142,13 +204,6 @@ export function ScansPage() {
   useEffect(() => {
     if (searchParams.get('new') === '1') setWizardOpen(true)
   }, [searchParams])
-
-  const openDetail = useCallback(async (scan: ScanOut) => {
-    setSelectedScan(scan)
-    setWriteup(null)
-    setHints([])
-    api.getScanHints(scan.id).then(setHints).catch(() => {})
-  }, [])
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
@@ -208,24 +263,17 @@ export function ScansPage() {
     }
   }
 
-  const handleBatchRerun = async () => {
+  const handleBatchRerun = () => {
     if (selectedIds.length === 0) return
-    try {
-      const res = await api.rerunScansBatch(selectedIds, {
-        confirmed: true,
-        statement: SCAN_AUTH_STATEMENT,
-        confirmedAt: new Date().toISOString(),
-      })
-      push(`已批量重跑 ${res.created.length} 条扫描`, 'success')
-      setSelectedIds([])
-      await loadScans()
-    } catch (err) {
-      push(err instanceof ApiClientError ? err.message : '批量重跑失败', 'error')
-    }
+    setRerunAuthChecked(false)
+    setRerunTarget({ mode: 'batch', ids: [...selectedIds] })
   }
 
   const handleKindChange = (kind: TargetKind) => {
     setTargetKind(kind)
+    if (kind === 'artifact') {
+      setTarget('')
+    }
     const meta = TARGET_KINDS.find((k) => k.id === kind)
     if (meta) setSkills(meta.defaultSkills)
   }
@@ -260,7 +308,7 @@ export function ScansPage() {
     try {
       const created = await api.createScan({
         name: name.trim() || undefined,
-        target: target.trim(),
+        target: targetKind === 'artifact' ? '' : target.trim(),
         targetKind,
         skills,
         providerId,
@@ -280,7 +328,11 @@ export function ScansPage() {
       setBrief('')
       setStaged(null)
       setAuthChecked(false)
-      setSearchParams({}, { replace: true })
+      if (searchParams.has('new')) {
+        const next = new URLSearchParams(searchParams)
+        next.delete('new')
+        setSearchParams(next, { replace: true })
+      }
       await loadScans()
       void openDetail(created)
     } catch (err) {
@@ -292,8 +344,21 @@ export function ScansPage() {
 
   const handleAbort = async (scan: ScanOut) => {
     try {
+      if (isCtf2Shell(scan)) {
+        const matched = await findCtf2Challenge(scan)
+        if (!matched) {
+          push('未在 CTF2 题库中找到对应题目，请前往「CTF 夺旗」页手动停止', 'error')
+          return
+        }
+        await api.cancelChallenge(matched.id)
+        push(`已发送 CTF2 解题终止信号（${matched.title}）`, 'success')
+        await loadScans()
+        return
+      }
       const updated = await api.abortScan(scan.id)
-      setSelectedScan(updated)
+      if (activeScanIdRef.current === scan.id) {
+        setSelectedScan(updated)
+      }
       push('已发送终止信号', 'success')
       await loadScans()
     } catch (err) {
@@ -303,15 +368,11 @@ export function ScansPage() {
 
   const handleRerun = async (scan: ScanOut) => {
     if (rerunning) return
-    setRerunning(true)
-    try {
-      // CTF2 自动解题壳不能走 /scans/{id}/rerun，自动路由回 CTF2 解题队列一键重解
-      if (scan.target?.startsWith('ctf2:')) {
-        const remoteId = scan.target.slice(5).trim()
-        const allChallenges = await api.getKernelChallenges()
-        const matched = allChallenges.find(
-          (c) => c.scanId === scan.id || (remoteId && c.remoteId === remoteId),
-        )
+    // CTF2 自动解题壳不能走 /scans/{id}/rerun，自动路由回 CTF2 解题队列一键重解
+    if (isCtf2Shell(scan)) {
+      setRerunning(true)
+      try {
+        const matched = await findCtf2Challenge(scan)
         if (!matched) {
           push('未在 CTF2 题库中找到对应题目，请前往「CTF 夺旗」页同步后再开解', 'error')
           return
@@ -319,20 +380,68 @@ export function ScansPage() {
         const res = await api.solveChallenge(matched.id)
         push(res.message || `已将「${matched.title}」重新投入 CTF2 自动解题队列`, 'success')
         await loadScans()
-        setSelectedScan(null)
-        return
+        closeDetail()
+      } catch (err) {
+        push(err instanceof ApiClientError ? err.message : '重跑失败', 'error')
+      } finally {
+        setRerunning(false)
       }
+      return
+    }
 
-      const created = await api.rerunScan(scan.id, {
-        confirmed: true,
-        statement: SCAN_AUTH_STATEMENT,
-        confirmedAt: new Date().toISOString(),
-      })
-      push('已基于授权声明发起重跑', 'success')
-      await loadScans()
-      void openDetail(created)
+    setRerunAuthChecked(false)
+    setRerunTarget({ mode: 'single', scan })
+  }
+
+  const handleConfirmRerun = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!rerunTarget || !rerunAuthChecked || rerunning) return
+    setRerunning(true)
+    const authorization = {
+      confirmed: true,
+      statement: SCAN_AUTH_STATEMENT,
+      confirmedAt: new Date().toISOString(),
+    }
+    try {
+      if (rerunTarget.mode === 'single') {
+        const created = await api.rerunScan(rerunTarget.scan.id, authorization)
+        push('已基于授权声明发起重跑', 'success')
+        setRerunTarget(null)
+        setRerunAuthChecked(false)
+        await loadScans()
+        void openDetail(created)
+      } else {
+        const res = await api.rerunScansBatch(rerunTarget.ids, authorization)
+        if (res.failed.length > 0) {
+          if (res.created.length === 0) {
+            const firstErr = res.failed[0]?.error
+            push(
+              `批量重跑失败：成功 0 条，失败 ${res.failed.length} 条${firstErr ? `（${firstErr}）` : ''}`,
+              'error',
+            )
+          } else {
+            push(
+              `批量重跑部分完成：成功 ${res.created.length} 条，失败 ${res.failed.length} 条`,
+              'default',
+            )
+          }
+        } else {
+          push(`已批量重跑 ${res.created.length} 条扫描`, 'success')
+        }
+        setRerunTarget(null)
+        setRerunAuthChecked(false)
+        setSelectedIds([])
+        await loadScans()
+      }
     } catch (err) {
-      push(err instanceof ApiClientError ? err.message : '重跑失败', 'error')
+      push(
+        err instanceof ApiClientError
+          ? err.message
+          : rerunTarget.mode === 'batch'
+            ? '批量重跑失败'
+            : '重跑失败',
+        'error',
+      )
     } finally {
       setRerunning(false)
     }
@@ -341,7 +450,7 @@ export function ScansPage() {
   const handleDelete = async (scan: ScanOut) => {
     try {
       await api.deleteScans([scan.id])
-      setSelectedScan(null)
+      closeDetail()
       push('已移入回收站', 'success')
       await loadScans()
     } catch (err) {
@@ -351,14 +460,22 @@ export function ScansPage() {
 
   const handlePostHint = async () => {
     if (!selectedScan || !hintText.trim() || postingHint) return
-    if (selectedScan.status !== 'running' && selectedScan.status !== 'queued') {
-      push('当前任务已结束，无法注入线索；请先点击上方「重跑」重新启动后再注入', 'error')
+    if (selectedScan.status !== 'running') {
+      push(
+        selectedScan.status === 'queued'
+          ? '当前任务正在排队中，需等待开始运行后再注入线索'
+          : '当前任务已结束，无法注入线索；请先点击上方「重跑」重新启动后再注入',
+        'error',
+      )
       return
     }
+    const scanId = selectedScan.id
     setPostingHint(true)
     try {
-      const created = await api.postScanHint(selectedScan.id, hintText.trim())
-      setHints((prev) => [...prev, created])
+      const created = await api.postScanHint(scanId, hintText.trim())
+      if (activeScanIdRef.current === scanId) {
+        setHints((prev) => [...prev, created])
+      }
       setHintText('')
       push('线索已注入，智能体将在下一回合读取', 'success')
     } catch (err) {
@@ -370,10 +487,13 @@ export function ScansPage() {
 
   const handleLoadWriteup = async () => {
     if (!selectedScan) return
+    const scanId = selectedScan.id
     setLoadingWriteup(true)
     try {
-      const w = await api.getScanWriteup(selectedScan.id)
-      setWriteup(w)
+      const w = await api.getScanWriteup(scanId)
+      if (activeScanIdRef.current === scanId) {
+        setWriteup(w)
+      }
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '该扫描暂无可用报告/题解', 'error')
     } finally {
@@ -423,7 +543,7 @@ export function ScansPage() {
                 对比这两次扫描
               </Button>
             )}
-            <Button size="sm" variant="secondary" onClick={() => void handleBatchRerun()}>
+            <Button size="sm" variant="secondary" onClick={handleBatchRerun}>
               <RotateCcw className="h-3.5 w-3.5" />
               批量重跑
             </Button>
@@ -682,7 +802,11 @@ export function ScansPage() {
         open={wizardOpen}
         onClose={() => {
           setWizardOpen(false)
-          setSearchParams({}, { replace: true })
+          if (searchParams.has('new')) {
+            const next = new URLSearchParams(searchParams)
+            next.delete('new')
+            setSearchParams(next, { replace: true })
+          }
         }}
         title="发起新扫描任务"
         subtitle="配置目标形态、成功判据、检测范围并签署授权声明"
@@ -717,11 +841,21 @@ export function ScansPage() {
                 目标地址 {targetKind !== 'artifact' && <span className="text-red-500">*</span>}
               </label>
               <Input
-                value={target}
+                value={targetKind === 'artifact' ? '' : target}
                 onChange={(e) => setTarget(e.target.value)}
-                placeholder={activeKindMeta.placeholder}
+                placeholder={
+                  targetKind === 'artifact'
+                    ? '纯附件扫描仅使用上传文件，无需填写目标'
+                    : activeKindMeta.placeholder
+                }
+                disabled={targetKind === 'artifact'}
                 required={targetKind !== 'artifact'}
               />
+              {targetKind === 'artifact' && (
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  纯附件扫描仅针对下方上传的文件执行分析，目标地址须保持为空。
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-ink-secondary">
@@ -862,7 +996,7 @@ export function ScansPage() {
       {/* Scan Detail Drawer */}
       <Drawer
         open={Boolean(selectedScan)}
-        onClose={() => setSelectedScan(null)}
+        onClose={closeDetail}
         title={selectedScan?.name || selectedScan?.target || '扫描详情'}
         subtitle={selectedScan ? `${selectedScan.id} · ${selectedScan.targetKind}` : undefined}
         widthClass="max-w-2xl"
@@ -943,7 +1077,7 @@ export function ScansPage() {
                 <p className="mt-0.5 text-ink">
                   {selectedScan.skills.length > 0
                     ? selectedScan.skills.map((s) => SKILL_LABELS[s] || s).join('、')
-                    : selectedScan.target?.startsWith('ctf2:')
+                    : isCtf2Shell(selectedScan)
                       ? 'CTF2 自治求解'
                       : '自动路由'}
                 </p>
@@ -966,9 +1100,11 @@ export function ScansPage() {
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold text-ink">人工线索注入</h3>
-                {selectedScan.status !== 'running' && selectedScan.status !== 'queued' && (
+                {selectedScan.status !== 'running' && (
                   <span className="text-[11px] text-ink-muted">
-                    任务已结束 · 点上方「重跑」后可注入
+                    {selectedScan.status === 'queued'
+                      ? '任务排队中 · 开始运行后可注入'
+                      : '任务已结束 · 点上方「重跑」后可注入'}
                   </span>
                 )}
               </div>
@@ -976,11 +1112,13 @@ export function ScansPage() {
                 <Input
                   value={hintText}
                   onChange={(e) => setHintText(e.target.value)}
-                  disabled={selectedScan.status !== 'running' && selectedScan.status !== 'queued'}
+                  disabled={selectedScan.status !== 'running'}
                   placeholder={
-                    selectedScan.status === 'running' || selectedScan.status === 'queued'
+                    selectedScan.status === 'running'
                       ? '补充业务提示或思路，运行中的智能体将在下回合读取…'
-                      : '当前任务已结束，请先点击上方「重跑」再注入线索'
+                      : selectedScan.status === 'queued'
+                        ? '任务排队中，需等待进入运行状态后再注入线索'
+                        : '当前任务已结束，请先点击上方「重跑」再注入线索'
                   }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -993,10 +1131,7 @@ export function ScansPage() {
                   size="md"
                   variant="secondary"
                   loading={postingHint}
-                  disabled={
-                    !hintText.trim() ||
-                    (selectedScan.status !== 'running' && selectedScan.status !== 'queued')
-                  }
+                  disabled={!hintText.trim() || selectedScan.status !== 'running'}
                   onClick={() => void handlePostHint()}
                 >
                   <Send className="h-3.5 w-3.5" />
@@ -1050,6 +1185,62 @@ export function ScansPage() {
           </div>
         )}
       </Drawer>
+
+      {/* Rerun Authorization Confirmation Modal */}
+      <Modal
+        open={Boolean(rerunTarget)}
+        onClose={() => {
+          if (!rerunning) {
+            setRerunTarget(null)
+            setRerunAuthChecked(false)
+          }
+        }}
+        title={rerunTarget?.mode === 'batch' ? '确认批量重跑授权' : '确认重跑扫描授权'}
+        subtitle={
+          rerunTarget?.mode === 'batch'
+            ? `即将重新执行已选择的 ${rerunTarget.ids.length} 条扫描任务`
+            : rerunTarget
+              ? `目标：${rerunTarget.scan.name || rerunTarget.scan.target || rerunTarget.scan.id}`
+              : undefined
+        }
+      >
+        <form onSubmit={handleConfirmRerun} className="space-y-4">
+          <div className="rounded-editorial border border-line-strong bg-subtle p-4">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={rerunAuthChecked}
+                onChange={(e) => setRerunAuthChecked(e.target.checked)}
+                className="mt-0.5 rounded border-line-strong"
+                required
+              />
+              <span className="text-xs leading-relaxed text-ink">
+                <strong className="font-semibold">{SCAN_AUTH_STATEMENT}</strong>
+                <span className="mt-0.5 block text-[11px] text-ink-muted">
+                  服务端将逐字校验此声明，并连同操作用户、来源 IP 与时间戳一并落库留痕。
+                </span>
+              </span>
+            </label>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={rerunning}
+              onClick={() => {
+                setRerunTarget(null)
+                setRerunAuthChecked(false)
+              }}
+            >
+              取消
+            </Button>
+            <Button type="submit" variant="primary" loading={rerunning} disabled={!rerunAuthChecked}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              {rerunTarget?.mode === 'batch' ? '确认批量重跑' : '确认重跑'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   )
 }

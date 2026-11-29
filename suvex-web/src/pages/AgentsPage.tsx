@@ -168,13 +168,17 @@ export function AgentsPage() {
 
               <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
                 <span className="font-mono text-[11px] text-ink-muted">类型：{p.kind}</span>
-                <Button
-                  size="sm"
-                  variant={p.enabled ? 'secondary' : 'primary'}
-                  onClick={() => void handleToggle(p)}
-                >
-                  {p.enabled ? '已启用' : '已停用'}
-                </Button>
+                {p.builtin ? (
+                  <Badge className="text-[11px]">内置常驻</Badge>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant={p.enabled ? 'secondary' : 'primary'}
+                    onClick={() => void handleToggle(p)}
+                  >
+                    {p.enabled ? '已启用' : '已停用'}
+                  </Button>
+                )}
               </div>
             </Card>
           ))}

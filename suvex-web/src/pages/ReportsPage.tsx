@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Download, Eye, FileText, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Download, Eye, FileText, Plus, Printer, RefreshCw, Trash2 } from 'lucide-react'
 import { api, ApiClientError } from '@/lib/api'
 import { useToast } from '@/lib/toast'
 import { formatRelativeTime, SEVERITY_META } from '@/lib/format'
@@ -37,6 +37,7 @@ export function ReportsPage() {
 
   const [previewDoc, setPreviewDoc] = useState<ReportDocumentOut | null>(null)
   const [previewReport, setPreviewReport] = useState<ReportOut | null>(null)
+  const [previewError, setPreviewError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -47,13 +48,13 @@ export function ReportsPage() {
       ])
       setReports(list)
       setScans(sc)
-      if (!scanId && sc[0]) setScanId(sc[0].id)
+      setScanId((prev) => prev || sc[0]?.id || '')
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '加载报告列表失败', 'error')
     } finally {
       setLoading(false)
     }
-  }, [push, scanId])
+  }, [push])
 
   useEffect(() => {
     void load()
@@ -62,13 +63,21 @@ export function ReportsPage() {
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault()
     if (!title.trim()) return
+    if (scopeKind === 'scan' && !scanId.trim()) {
+      push('请先选择一个扫描任务，或切换为「按目标资产汇总」', 'error')
+      return
+    }
+    if (scopeKind === 'target' && !target.trim()) {
+      push('请填写目标地址', 'error')
+      return
+    }
     setCreating(true)
     try {
       await api.createReport({
         title: title.trim(),
         scope:
           scopeKind === 'scan'
-            ? { kind: 'scan', scanId }
+            ? { kind: 'scan', scanId: scanId.trim() }
             : { kind: 'target', target: target.trim() },
         options: { includePoc, includeReasoning, onlyConfirmed, includeRemediation },
         format,
@@ -87,11 +96,14 @@ export function ReportsPage() {
   const handlePreview = async (rep: ReportOut) => {
     setPreviewReport(rep)
     setPreviewDoc(null)
+    setPreviewError(null)
     try {
       const doc = await api.getReportDocument(rep.id)
       setPreviewDoc(doc)
     } catch (err) {
-      push(err instanceof ApiClientError ? err.message : '加载报告正文失败', 'error')
+      const msg = err instanceof ApiClientError ? err.message : '加载报告正文失败'
+      setPreviewError(msg)
+      push(msg, 'error')
     }
   }
 
@@ -176,12 +188,19 @@ export function ReportsPage() {
                     <Eye className="h-3.5 w-3.5" />
                     预览
                   </Button>
-                  <a href={api.getReportDownloadUrl(rep.id)} target="_blank" rel="noreferrer">
-                    <Button size="sm" variant="secondary">
-                      <Download className="h-3.5 w-3.5" />
-                      下载
+                  {rep.format === 'pdf' ? (
+                    <Button size="sm" variant="secondary" onClick={() => void handlePreview(rep)}>
+                      <Printer className="h-3.5 w-3.5" />
+                      打印 PDF
                     </Button>
-                  </a>
+                  ) : (
+                    <a href={api.getReportDownloadUrl(rep.id)} target="_blank" rel="noreferrer">
+                      <Button size="sm" variant="secondary">
+                        <Download className="h-3.5 w-3.5" />
+                        下载
+                      </Button>
+                    </a>
+                  )}
                   <Button size="sm" variant="ghost" onClick={() => void handleDelete(rep)}>
                     <Trash2 className="h-3.5 w-3.5 text-ink-muted hover:text-red-600" />
                   </Button>
@@ -295,13 +314,44 @@ export function ReportsPage() {
       {/* Report Preview Drawer */}
       <Drawer
         open={Boolean(previewReport)}
-        onClose={() => setPreviewReport(null)}
+        onClose={() => {
+          setPreviewReport(null)
+          setPreviewError(null)
+        }}
         title={previewReport?.title || '报告预览'}
         subtitle={previewReport?.code}
         widthClass="max-w-3xl"
       >
-        {previewDoc ? (
+        {previewError ? (
+          <EmptyState
+            icon={<FileText className="h-5 w-5" />}
+            title="加载报告失败"
+            description={previewError}
+            action={
+              previewReport ? (
+                <Button size="sm" variant="secondary" onClick={() => void handlePreview(previewReport)}>
+                  重试
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : previewDoc ? (
           <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
+              <Button size="sm" variant="secondary" onClick={() => window.print()}>
+                <Printer className="h-3.5 w-3.5" />
+                打印 / 另存为 PDF
+              </Button>
+              {previewReport && previewReport.format !== 'pdf' && (
+                <a href={api.getReportDownloadUrl(previewReport.id)} target="_blank" rel="noreferrer">
+                  <Button size="sm" variant="secondary">
+                    <Download className="h-3.5 w-3.5" />
+                    下载 Markdown
+                  </Button>
+                </a>
+              )}
+            </div>
+
             <Card className="p-4">
               <p className="text-[11px] uppercase tracking-wider text-ink-muted">总体结论</p>
               <p className="mt-1 text-sm font-medium text-ink">{previewDoc.verdict}</p>
@@ -315,7 +365,7 @@ export function ReportsPage() {
                 <p className="text-xs text-ink-muted">本报告范围内无符合条件的漏洞条目。</p>
               ) : (
                 previewDoc.entries.map((entry, idx) => (
-                  <Card key={idx} className="p-4 text-xs">
+                  <Card key={idx} className="space-y-2 p-4 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-ink">
                         {String(entry.title || `条目 #${idx + 1}`)}
@@ -323,13 +373,35 @@ export function ReportsPage() {
                       <Badge>{String(entry.severity || 'info')}</Badge>
                     </div>
                     {Boolean(entry.target) && (
-                      <p className="mt-1 font-mono text-[11px] text-ink-muted">
+                      <p className="font-mono text-[11px] text-ink-muted">
                         {String(entry.target)}
                       </p>
                     )}
                     {Boolean(entry.description) && (
-                      <p className="mt-2 leading-relaxed text-ink-secondary">
+                      <p className="leading-relaxed text-ink-secondary">
                         {String(entry.description)}
+                      </p>
+                    )}
+                    {Array.isArray(entry.affected) && entry.affected.length > 0 && (
+                      <div className="rounded bg-subtle px-2.5 py-1.5 font-mono text-[11px] text-ink-secondary">
+                        受影响位置：{(entry.affected as unknown[]).map(String).join(', ')}
+                      </div>
+                    )}
+                    {Boolean(entry.evidence) && (
+                      <pre className="max-h-48 overflow-auto rounded border border-line bg-subtle/80 p-2.5 font-mono text-[11px] text-ink-secondary">
+                        {String(entry.evidence)}
+                      </pre>
+                    )}
+                    {Boolean(entry.poc) && (
+                      <pre className="max-h-48 overflow-auto rounded border border-line bg-canvas p-2.5 font-mono text-[11px] text-ink">
+                        {typeof entry.poc === 'object' && entry.poc !== null && 'code' in entry.poc
+                          ? String((entry.poc as { code?: unknown }).code || '')
+                          : String(entry.poc)}
+                      </pre>
+                    )}
+                    {Boolean(entry.remediation) && (
+                      <p className="rounded bg-emerald-50/70 px-2.5 py-1.5 text-[11px] text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                        修复建议：{String(entry.remediation)}
                       </p>
                     )}
                   </Card>

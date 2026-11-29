@@ -590,7 +590,7 @@ export function SettingsPage() {
                     <label className="mb-1 block text-[11px] text-ink-muted">内存 (MB)</label>
                     <Input
                       type="number"
-                      min={256}
+                      min={512}
                       max={65536}
                       step={256}
                       value={sbMem}
@@ -1210,9 +1210,14 @@ export function SettingsPage() {
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(createdPlaintext)
-                      push('已复制令牌明文', 'success')
+                    onClick={async () => {
+                      try {
+                        if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
+                        await navigator.clipboard.writeText(createdPlaintext)
+                        push('已复制令牌明文', 'success')
+                      } catch {
+                        push('当前环境不支持自动复制，请手动选中复制', 'error')
+                      }
                     }}
                   >
                     <Copy className="h-3 w-3" />

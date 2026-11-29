@@ -183,8 +183,11 @@ def change_password(
     if payload.confirm is not None and payload.confirm != payload.next:
         raise ApiError.validation("两次输入的新密码不一致。", {"confirm": "两次输入不一致"})
 
-    account = auth_service.get_account(db)
-    if account is None:  # pragma: no cover - require_admin 已保证账号存在
+    if identity.kind != "session" or not identity.user_id:
+        raise ApiError.forbidden("修改口令必须使用当前用户的登录会话，不能通过 API 令牌操作。")
+
+    account = auth_service.get_account_by_id(db, identity.user_id)
+    if account is None:
         raise ApiError.unauthenticated()
 
     auth_service.change_password(db, account, payload.current, payload.next)
@@ -646,7 +649,10 @@ def update_notice_rule(
     而不是一条 Postgres 的约束违反错误。
     """
     if payload.minSeverity not in set(values(Severity)):
-        raise ApiError.validation({"minSeverity": f"应为 {'、'.join(values(Severity))} 之一"})
+        raise ApiError.validation(
+            "最低通知级别取值无效。",
+            {"minSeverity": f"应为 {'、'.join(values(Severity))} 之一"},
+        )
 
     rule = settings_service.get_notice_rule(db)
     rule.min_severity = payload.minSeverity
@@ -806,7 +812,10 @@ def _probe_payload(channel) -> dispatch.NoticePayload:  # noqa: ANN001
 def _validate_channel_kind(kind: str) -> None:
     """渠道类型白名单。DB 上有 CHECK 兜底，这里先校验是为了中文消息。"""
     if kind not in set(values(NotifyChannelKind)):
-        raise ApiError.validation({"kind": f"应为 {'、'.join(values(NotifyChannelKind))} 之一"})
+        raise ApiError.validation(
+            "通知渠道类型无效。",
+            {"kind": f"应为 {'、'.join(values(NotifyChannelKind))} 之一"},
+        )
 
 
 def _target_shape_problem(kind: str, target: str) -> str | None:

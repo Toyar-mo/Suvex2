@@ -3,7 +3,7 @@ export type ScanStatus = 'queued' | 'running' | 'completed' | 'failed' | 'aborte
 export type TargetKind = 'url' | 'repo' | 'path' | 'service' | 'artifact'
 export type ScanGoal = 'findVulns' | 'captureFlag' | 'verifyFix'
 export type SkillId = 'web' | 'api' | 'container' | 'cloud' | 'dependencies' | 'secrets' | 'protocol'
-export type FindingStatus = 'new' | 'confirmed' | 'fixed' | 'closed' | 'false_positive'
+export type FindingStatus = 'new' | 'confirmed' | 'fixed' | 'retesting' | 'closed' | 'false_positive'
 export type Verification = 'none' | 'partial' | 'verified'
 export type ProviderKind = 'cloud' | 'local'
 
@@ -132,6 +132,7 @@ export interface ScanOut {
   runId: string | null
   flag?: string | null
   archived?: boolean
+  origin?: string | null
 }
 
 export interface ScanStatsOut {

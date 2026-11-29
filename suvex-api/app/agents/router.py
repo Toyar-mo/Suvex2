@@ -58,6 +58,8 @@ def update_agent(
     db: DbDep,
 ) -> AgentProfileOut:
     fields = payload.model_dump(exclude_none=True)
+    if "mcpServers" in fields:
+        fields["mcp_servers"] = fields.pop("mcpServers")
     return AgentProfileOut.from_row(service.update(db, profileId, **fields))
 
 

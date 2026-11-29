@@ -36,7 +36,13 @@ import {
 import { cn } from '@/lib/cn'
 
 function SurfaceTopologyGraph({ surface }: { surface: SurfaceMapOut }) {
-  const nodes = surface.nodes.slice(0, 14)
+  const seenKeys = new Set<string>()
+  const uniqueNodes = surface.nodes.filter((n) => {
+    if (seenKeys.has(n.factKey)) return false
+    seenKeys.add(n.factKey)
+    return true
+  })
+  const nodes = uniqueNodes.slice(0, 14)
   if (nodes.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-line p-6 text-center text-xs text-ink-muted">
@@ -449,8 +455,14 @@ export function AssetsPage() {
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-28 w-full" />
           </div>
-        ) : drawerTab === 'surface' && surface ? (
-          <SurfaceTopologyGraph surface={surface} />
+        ) : drawerTab === 'surface' ? (
+          surface ? (
+            <SurfaceTopologyGraph surface={surface} />
+          ) : (
+            <p className="rounded-lg border border-dashed border-line p-6 text-center text-xs text-ink-muted">
+              暂未加载到攻击面拓扑数据，请刷新重试。
+            </p>
+          )
         ) : (
           coverage && (
             <div className="space-y-6">
@@ -503,8 +515,8 @@ export function AssetsPage() {
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    {coverage.tested.map((item) => (
-                      <Card key={item.factKey} className="p-3.5 text-xs">
+                    {coverage.tested.map((item, idx) => (
+                      <Card key={`${item.factKey}-${idx}`} className="p-3.5 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono font-medium text-ink">{item.factKey}</span>
                           <Badge>{item.confidence}</Badge>

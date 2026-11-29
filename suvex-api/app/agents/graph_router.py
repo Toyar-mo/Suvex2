@@ -98,10 +98,14 @@ def add_intent(task_id: str, payload: AgentIntentIn, identity: AdminDep, db: DbD
 def finish_intent(
     task_id: str, intent_id: str, payload: IntentFinishIn, identity: AdminDep, db: DbDep
 ) -> IntentOut:
-    service.get_task(db, task_id=task_id, created_by=_owner(identity))
+    task = service.get_task(db, task_id=task_id, created_by=_owner(identity))
     return IntentOut.from_row(
         service.finish_intent(
-            db, intent_id=intent_id, status=payload.status, result=payload.result
+            db,
+            intent_id=intent_id,
+            task_id=task.id,
+            status=payload.status,
+            result=payload.result,
         )
     )
 
@@ -110,16 +114,20 @@ def finish_intent(
 def prove_goal(
     task_id: str, goal_id: str, payload: GoalProveIn, identity: AdminDep, db: DbDep
 ) -> GoalOut:
-    service.get_task(db, task_id=task_id, created_by=_owner(identity))
-    return GoalOut.from_row(service.prove_goal(db, goal_id=goal_id, evidence=payload.evidence))
+    task = service.get_task(db, task_id=task_id, created_by=_owner(identity))
+    return GoalOut.from_row(
+        service.prove_goal(db, goal_id=goal_id, task_id=task.id, evidence=payload.evidence)
+    )
 
 
 @router.post("/{task_id}/intents/{intent_id}/cancel", response_model=IntentOut, summary="作废意图")
 def cancel_intent(
     task_id: str, intent_id: str, payload: CancelIn, identity: AdminDep, db: DbDep
 ) -> IntentOut:
-    service.get_task(db, task_id=task_id, created_by=_owner(identity))
-    return IntentOut.from_row(service.cancel_intent(db, intent_id=intent_id, reason=payload.reason))
+    task = service.get_task(db, task_id=task_id, created_by=_owner(identity))
+    return IntentOut.from_row(
+        service.cancel_intent(db, intent_id=intent_id, task_id=task.id, reason=payload.reason)
+    )
 
 
 @router.get("/{task_id}/report", summary="导出任务 Markdown 报告")
@@ -134,17 +142,20 @@ def task_report(task_id: str, identity: ReadDep, db: DbDep) -> Response:
 
 
 @router.post("/{task_id}/run", summary="执行当前 open 意图")
-async def run_task(task_id: str, identity: AdminDep, db: DbDep) -> dict[str, int]:
+async def run_task(task_id: str, identity: AdminDep, db: DbDep) -> dict[str, int | bool]:
     """把当前 open 意图交给 worker 会话执行（后台，最多 4 条）。
 
-    P2a：不自动生成意图、不自动唤醒 planner；只消费已经排好的队列。
+    无目标与意图但有 objective 时也启动后台编排，由 runner_service 自动种下首个目标并规划。
     """
     task = service.get_task(db, task_id=task_id, created_by=_owner(identity))
     queued = len(runner_service.open_intents(db, task))
-    has_goals = any(row.status == "open" for row in service.graph(db, task=task)["goals"])
-    if queued or has_goals:
+    goals = service.graph(db, task=task)["goals"]
+    has_goals = any(row.status == "open" for row in goals)
+    can_seed_goal = not goals and bool((task.objective or "").strip())
+    started = bool(queued or has_goals or can_seed_goal)
+    if started:
         asyncio.create_task(runner_service.run_task(task_id=task.id, identity=identity))
-    return {"queued": queued}
+    return {"queued": queued, "started": started}
 
 
 @router.post("/{task_id}/cancel", response_model=TaskOut, summary="取消任务")

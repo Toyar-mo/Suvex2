@@ -39,12 +39,12 @@ def _require_scan(db: Session, scan_id: str) -> Scan:
 def _last_event_id(request: Request, query_value: str | None) -> str | None:
     """取补发游标。
 
-    优先级：**查询参数 > 请求头**。
-    查询参数是调用方显式放的（首次连接时前端的 seed 游标），
-    而请求头是浏览器自动带的重连游标 —— 重连时两者都在，且指向同一条事件，
-    所以顺序不影响正确性；但如果客户端显式传了参数，那是它更准的意图。
+    优先级：**请求头 `Last-Event-ID` > 查询参数 `lastEventId`**。
+    浏览器 EventSource 首次连接时 URL 携带初始 seed 游标（无请求头），
+    自动断线重连时 URL 保持不变但浏览器会自动带上最新已收事件的 `Last-Event-ID`，
+    因此请求头必须优先，否则每次重连都会从初始 seed 重放甚至反复触发 resync。
     """
-    return query_value or request.headers.get("last-event-id")
+    return request.headers.get("last-event-id") or query_value
 
 
 @router.get("/events", summary="全局事件流（SSE）")

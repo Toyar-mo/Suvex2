@@ -79,7 +79,7 @@ const MARKDOWN_COMPONENTS: Components = {
     }
     return <CodeBlock language="">{children}</CodeBlock>
   },
-  code({ className: codeClass, children, ...props }) {
+  code({ node: _node, className: codeClass, children, ...props }) {
     return (
       <code
         className={cn(

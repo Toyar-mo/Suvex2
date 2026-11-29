@@ -159,10 +159,18 @@ def create_schedule(
             {"target": check.error or "目标不合法"},
         )
 
-    # provider 必须存在。复用 `_require_provider` 而不是 `db.get(...)`：
-    # 那条 400 的文案与 `POST /scans` 完全一致，用户在两处看到的
-    # 是同一句话，不必怀疑自己遇到了另一个问题。
-    provider = scans_service._require_provider(db, payload.providerId)  # noqa: SLF001
+    # provider 支持 "auto"（与 POST /scans 一致，按 goal 路由再回退默认 provider）。
+    from app.providers import routing
+
+    resolved_provider_id = routing.route_for_goal(
+        db, payload.goal, payload.providerId, skills=payload.skills
+    )
+    if not resolved_provider_id:
+        raise ApiError.validation(
+            "没有可用的模型接入点：请先在「模型接入」中添加模型，或为该目标配置模型路由。",
+            {"providerId": "必填"},
+        )
+    provider = scans_service._require_provider(db, resolved_provider_id)  # noqa: SLF001
 
     statement = _check_statement(payload.authorizationStatement)
     moment = now_utc()
@@ -174,7 +182,7 @@ def create_schedule(
         target_kind=payload.targetKind,
         goal=payload.goal,
         interval_minutes=payload.intervalMinutes,
-        provider_id=payload.providerId,
+        provider_id=provider.id,
         provider_label=provider.label,
         skills=payload.skills,
         brief=payload.brief,

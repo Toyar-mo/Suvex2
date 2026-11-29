@@ -201,22 +201,42 @@ export function ChallengeCockpit({
   const [writeup, setWriteup] = useState<KernelWriteupOut | null>(null)
   const traceBoxRef = useRef<HTMLDivElement | null>(null)
   const userToggledRef = useRef(false)
+  const flagDirtyRef = useRef(false)
+  const prevChallengeIdRef = useRef(challengeRef.id)
   const activeChallengeIdRef = useRef(challengeRef.id)
   activeChallengeIdRef.current = challengeRef.id
+  const latestMetaRef = useRef({
+    status: challengeRef.status,
+    candidateFlag: challengeRef.candidateFlag,
+    hasChatMessages,
+  })
+  latestMetaRef.current = {
+    status: challengeRef.status,
+    candidateFlag: challengeRef.candidateFlag,
+    hasChatMessages,
+  }
 
-  // Reset user toggle override & stale challenge state when switching to a different challenge
+  // Reset user toggle override & stale challenge state ONLY when switching to a different challenge
   useEffect(() => {
+    if (prevChallengeIdRef.current === challengeRef.id) return
+    prevChallengeIdRef.current = challengeRef.id
     userToggledRef.current = false
+    flagDirtyRef.current = false
     setChallenge((prev) => (prev && prev.id === challengeRef.id ? prev : null))
-    setFlagDraft(challengeRef.candidateFlag || '')
+    setFlagDraft(latestMetaRef.current.candidateFlag || '')
     setHintDraft('')
     setWriteup(null)
-    const solving =
-      challengeRef.status === 'solving' ||
-      challengeRef.status === 'environment_ready' ||
-      challengeRef.status === 'submitting'
-    setPanelOpen(!hasChatMessages || solving)
-  }, [challengeRef.id, challengeRef.status, challengeRef.candidateFlag, hasChatMessages])
+    const st = latestMetaRef.current.status
+    const solving = st === 'solving' || st === 'environment_ready' || st === 'submitting'
+    setPanelOpen(!latestMetaRef.current.hasChatMessages || solving)
+  }, [challengeRef.id])
+
+  // Sync newly discovered candidateFlag into draft only if the user has not edited it
+  useEffect(() => {
+    if (challengeRef.candidateFlag && !flagDirtyRef.current) {
+      setFlagDraft(challengeRef.candidateFlag)
+    }
+  }, [challengeRef.candidateFlag])
 
   const loadChallenge = useCallback(async () => {
     const cid = challengeRef.id
@@ -224,8 +244,8 @@ export function ChallengeCockpit({
       const full = await api.getKernelChallenge(cid)
       if (activeChallengeIdRef.current !== cid) return
       setChallenge(full)
-      if (full.candidateFlag) {
-        setFlagDraft((prev) => prev || full.candidateFlag || '')
+      if (full.candidateFlag && !flagDirtyRef.current) {
+        setFlagDraft(full.candidateFlag)
       }
     } catch {
       // Fallback to challengeRef
@@ -288,9 +308,12 @@ export function ChallengeCockpit({
       })
       es.addEventListener('resync', () => {
         if (!alive) return
-        void api.getRecentEvents(effectiveScanId, 200).then((r) => {
-          if (alive) setEvents(r.events || [])
-        })
+        void api
+          .getRecentEvents(effectiveScanId, 200)
+          .then((r) => {
+            if (alive) setEvents(r.events || [])
+          })
+          .catch(() => {})
       })
     }
 
@@ -580,7 +603,10 @@ export function ChallengeCockpit({
               <div className="flex flex-wrap items-center gap-2">
                 <Input
                   value={flagDraft}
-                  onChange={(e) => setFlagDraft(e.target.value)}
+                  onChange={(e) => {
+                    flagDirtyRef.current = true
+                    setFlagDraft(e.target.value)
+                  }}
                   placeholder={candidateFlag ? `候选 Flag: ${candidateFlag}` : '输入或粘贴 Flag 提交验真…'}
                   className="h-8 flex-1 font-mono text-xs"
                 />
