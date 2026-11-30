@@ -199,6 +199,10 @@ class Finding(Base):
     poc_language: Mapped[str | None] = mapped_column(String(32), nullable=True)
     poc_code: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # P1-2：结构化确定性验证包（ProofBundle）与服务端 HMAC 实证签章（1-Click Verify 零 Token 复测）。
+    proof_bundle: Mapped[dict | None] = mapped_column(JsonColumn, nullable=True)
+    attestation_sig: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
     # NULL = agent 没把握给建议。不要用空串兜底。
     remediation: Mapped[str | None] = mapped_column(Text, nullable=True)
 

@@ -76,6 +76,9 @@ ChatPersonaId = Literal[
 #: 审批状态。与 `models.APPROVAL_STATUSES` 同源。
 ApprovalStatus = Literal["pending", "approved", "rejected"]
 
+#: P1-1：三档自治级别（Copilot / Supervised HOTL / Autonomous）。
+AutonomyLevel = Literal["copilot", "supervised", "autonomous"]
+
 
 class ChatSessionIn(StrictModel):
     """新建会话。"""
@@ -138,6 +141,7 @@ class ChatSessionOut(CamelModel):
     agentProfileId: str | None = None
     providerId: str | None = None
     requireApproval: bool = False
+    autonomyLevel: AutonomyLevel = "autonomous"
     autoApproveUntil: IsoDateTime | None = None
     skillNames: list[str] | None = None
     mcpServerNames: list[str] | None = None
@@ -377,6 +381,10 @@ class ChatSettingsIn(StrictModel):
         None, max_length=64, description="模型接入点；显式 null 退回平台默认"
     )
     requireApproval: bool | None = Field(None, description="是否要求人工审批有副作用的操作")
+    autonomyLevel: AutonomyLevel | None = Field(
+        None,
+        description="P1-1 自治滑块：copilot（每步执行工具确认）/ supervised（高危确认）/ autonomous（护栏内全自主）",
+    )
     autoApproveHours: int | None = Field(
         None, ge=0, le=24, description="自动放行小时数；0 = 关闭"
     )

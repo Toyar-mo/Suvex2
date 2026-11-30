@@ -84,6 +84,10 @@ export function FindingsPage() {
   const [batchNote, setBatchNote] = useState('')
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [launchingAgent, setLaunchingAgent] = useState(false)
+  const [verifyingProof, setVerifyingProof] = useState(false)
+  const [proofEditorOpen, setProofEditorOpen] = useState(false)
+  const [proofUrlInput, setProofUrlInput] = useState('')
+  const [proofMarkerInput, setProofMarkerInput] = useState('')
   const [copiedPoc, setCopiedPoc] = useState(false)
   const loadSeqRef = useRef(0)
 
@@ -201,6 +205,45 @@ export function FindingsPage() {
       push(err instanceof ApiClientError ? err.message : '派发验证智能体失败', 'error')
     } finally {
       setLaunchingAgent(false)
+    }
+  }
+
+  const handleOneClickVerifyProof = async () => {
+    if (!detail) return
+    if (!detail.proofBundle && !proofUrlInput.trim()) {
+      setProofUrlInput(detail.target.startsWith('http') ? detail.target : '')
+      setProofEditorOpen(true)
+      return
+    }
+    setVerifyingProof(true)
+    try {
+      const overrideBundle = proofUrlInput.trim()
+        ? {
+            kind: 'http_replay',
+            url: proofUrlInput.trim(),
+            method: 'GET',
+            attempts: 2,
+            markers: proofMarkerInput
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+          }
+        : undefined
+      const res = await api.verifyFindingProof(detail.id, overrideBundle)
+      push(
+        res.passed
+          ? `确定性复测通过（0 Token · ${res.durationMs}ms）`
+          : `确定性复测未复现（0 Token）：${res.summary}`,
+        res.passed ? 'success' : 'default',
+      )
+      setProofEditorOpen(false)
+      const refreshed = await api.getFinding(detail.id)
+      setDetail(refreshed)
+      await load()
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '确定性复测失败', 'error')
+    } finally {
+      setVerifyingProof(false)
     }
   }
 
@@ -556,10 +599,28 @@ export function FindingsPage() {
                   <span className={cn('text-xs font-medium', VERIFICATION_META[detail.verification]?.tone)}>
                     {VERIFICATION_META[detail.verification]?.label}
                   </span>
+                  {detail.seenCount && detail.seenCount > 1 && (
+                    <Badge className="font-mono">跨扫描 ×{detail.seenCount}</Badge>
+                  )}
+                  {detail.attestationSig && (
+                    <Badge className="border-emerald-300 bg-emerald-50 font-mono text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      已签章 L2
+                    </Badge>
+                  )}
                 </div>
 
                 {/* One-Click Auto-Verification Closed Loop */}
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={verifyingProof}
+                    onClick={() => void handleOneClickVerifyProof()}
+                    title="按 ProofBundle 执行代码级确定性复测，0 LLM Token"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    1-Click Verify (0 Token)
+                  </Button>
                   <Button
                     size="sm"
                     variant="accent"
@@ -580,6 +641,41 @@ export function FindingsPage() {
                   </Button>
                 </div>
               </div>
+
+              {proofEditorOpen && (
+                <Card className="space-y-2.5 border-accent/30 bg-accent-soft/30 p-3.5">
+                  <p className="text-xs font-semibold text-ink">
+                    配置并立即运行确定性 HTTP 重放验证包（ProofBundle · 0 Token）
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Input
+                      value={proofUrlInput}
+                      onChange={(e) => setProofUrlInput(e.target.value)}
+                      placeholder="目标验证 URL（如 https://target.test/api/debug）"
+                      className="h-8 text-xs"
+                    />
+                    <Input
+                      value={proofMarkerInput}
+                      onChange={(e) => setProofMarkerInput(e.target.value)}
+                      placeholder="可选命中关键字（逗号分隔）"
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => setProofEditorOpen(false)}>
+                      取消
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      loading={verifyingProof}
+                      onClick={() => void handleOneClickVerifyProof()}
+                    >
+                      保存并执行 1-Click Verify
+                    </Button>
+                  </div>
+                </Card>
+              )}
 
               {/* Disposition Controls */}
               <Card className="p-4">

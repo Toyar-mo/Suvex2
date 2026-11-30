@@ -448,6 +448,7 @@ export const api = {
       persona?: string | null
       agentProfileId?: string | null
       requireApproval?: boolean
+      autonomyLevel?: 'copilot' | 'supervised' | 'autonomous'
       skillNames?: string[] | null
       mcpServerNames?: string[] | null
     },
@@ -466,6 +467,11 @@ export const api = {
   },
   interjectChat: (sessionId: string, content: string) =>
     request<ChatMessageOut>(`/chat/sessions/${encodeURIComponent(sessionId)}/interject`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    }),
+  steerChat: (sessionId: string, content: string) =>
+    request<ChatMessageOut>(`/chat/sessions/${encodeURIComponent(sessionId)}/steer`, {
       method: 'POST',
       body: JSON.stringify({ content }),
     }),
@@ -1023,10 +1029,18 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ text }),
     }),
-  addMissionIntent: (taskId: string, payload: { summary: string; goalId?: string | null; priority?: number }) =>
+  addMissionIntent: (
+    taskId: string,
+    payload: { summary: string; goalId?: string | null; priority?: number; dependsOn?: string[] },
+  ) =>
     request<MissionIntentOut>(`/agent-tasks/${encodeURIComponent(taskId)}/intents`, {
       method: 'POST',
-      body: JSON.stringify({ summary: payload.summary, goalId: payload.goalId || null, priority: payload.priority ?? 5 }),
+      body: JSON.stringify({
+        summary: payload.summary,
+        goalId: payload.goalId || null,
+        priority: payload.priority ?? 5,
+        dependsOn: payload.dependsOn ?? [],
+      }),
     }),
   runMission: (taskId: string) =>
     request<Record<string, unknown>>(`/agent-tasks/${encodeURIComponent(taskId)}/run`, {
@@ -1049,4 +1063,37 @@ export const api = {
     ),
   getMissionReport: (taskId: string) =>
     request<string>(`/agent-tasks/${encodeURIComponent(taskId)}/report`),
+
+  /* P1-2: Zero-Token 1-Click Proof Verification & OOB Probes */
+  putFindingProofBundle: (findingId: string, proofBundle: Record<string, unknown>) =>
+    request<FindingOut>(`/findings/${encodeURIComponent(findingId)}/proof-bundle`, {
+      method: 'PUT',
+      body: JSON.stringify({ proofBundle }),
+    }),
+  verifyFindingProof: (findingId: string, proofBundle?: Record<string, unknown> | null) =>
+    request<import('@/types/api').ProofVerifyOut>(
+      `/findings/${encodeURIComponent(findingId)}/verify-proof`,
+      {
+        method: 'POST',
+        body: JSON.stringify(proofBundle ? { proofBundle } : {}),
+      },
+    ),
+  createOobProbe: (label = 'oob', ttlMinutes = 30) =>
+    request<{ id: string; token: string; callbackPath: string; expiresAt: string }>('/stage/oob', {
+      method: 'POST',
+      body: JSON.stringify({ label, ttlMinutes }),
+    }),
+  getOobHits: (token: string) =>
+    request<
+      Array<{
+        id: string
+        token: string
+        method: string
+        sourceIp: string
+        path: string
+        headers: Record<string, string>
+        bodyPreview: string
+        receivedAt: string
+      }>
+    >(`/stage/oob/${encodeURIComponent(token)}/hits`),
 }

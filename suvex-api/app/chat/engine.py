@@ -3055,6 +3055,13 @@ _TOOL_IMPLS: dict[str, Any] = {
     # ★ v1.81：可重放验证。对授权目标发真实请求，但只读、不改平台状态；
     #   安全边界是 GuardedHTTPTransport（SSRF）+ scope guard，不是审批。
     "verify_http": _tool_verify_http,
+    "cross_auth_matrix": __import__(
+        "app.chat.auth_pool", fromlist=["tool_cross_auth_matrix"]
+    ).tool_cross_auth_matrix,
+    "pty_open": __import__("app.chat.pty_manager", fromlist=["tool_pty_open"]).tool_pty_open,
+    "pty_send": __import__("app.chat.pty_manager", fromlist=["tool_pty_send"]).tool_pty_send,
+    "pty_read": __import__("app.chat.pty_manager", fromlist=["tool_pty_read"]).tool_pty_read,
+    "pty_close": __import__("app.chat.pty_manager", fromlist=["tool_pty_close"]).tool_pty_close,
     "spawn_subagents": _tool_spawn_subagents,
     # ★ P1 执行图：角色通过这组工具真正创建/领取/写回任务。
     "create_agent_task": graph_tools.create_agent_task,
@@ -3586,17 +3593,30 @@ def _auto_approve_active(session: Any) -> bool:
 #: 一句话就把它执行掉。
 ALWAYS_APPROVAL_TOOLS: frozenset[str] = frozenset({"add_mcp_server"})
 
+#: P1-1：Copilot 模式下需要逐步确认的执行类工具（纯只读查询工具不拦截）。
+COPILOT_GATED_TOOLS: frozenset[str] = frozenset(
+    {
+        "run_shell",
+        "browser",
+        "verify_http",
+        "cross_auth_matrix",
+        "pty_open",
+        "pty_send",
+        "write_workspace_file",
+    }
+)
+
 
 def _must_approve(session: Any, name: str, gate_on: bool) -> bool:
-    """这一条工具调用现在要不要挂起等确认。
-
-    `add_mcp_server` 仍受「自动放行」窗口约束：用户显式选了 1/4/8 小时
-    自动放行，就是授权这段时间内的有副作用动作。否则那个下拉对这条
-    工具永远无效 —— 界面上写着“自动放行”，点了却还是弹确认。
-    窗口外仍然强制确认，不因为“直接执行”而放行 spawn 子进程。
-    """
-    if name in ALWAYS_APPROVAL_TOOLS and not _auto_approve_active(session):
+    """这一条工具调用现在要不要挂起等确认（兼容自治滑块 + 自动放行窗口）。"""
+    auto_ok = _auto_approve_active(session)
+    if name in ALWAYS_APPROVAL_TOOLS and not auto_ok:
         return True
+    autonomy = str(getattr(session, "autonomy_level", None) or "").strip().lower()
+    if autonomy == "copilot" and not auto_ok:
+        return name in COPILOT_GATED_TOOLS or _needs_approval(name)
+    if autonomy == "supervised" and not auto_ok:
+        return _needs_approval(name)
     return gate_on and _needs_approval(name)
 
 

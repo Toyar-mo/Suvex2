@@ -254,6 +254,20 @@ export interface TimelineEntryOut {
   to?: string | null
 }
 
+export type AutonomyLevel = 'copilot' | 'supervised' | 'autonomous'
+
+export interface ProofVerifyOut {
+  findingId: string
+  kind: string
+  passed: boolean
+  confidence: string
+  summary: string
+  evidence: string
+  attestationSig: string | null
+  durationMs: number
+  llmTokensUsed: number
+}
+
 export interface FindingOut {
   id: string
   scanId: string
@@ -266,6 +280,9 @@ export interface FindingOut {
   discoveredAt: string
   detail: FindingDetailBody
   timeline: TimelineEntryOut[]
+  seenCount?: number
+  proofBundle?: Record<string, unknown> | null
+  attestationSig?: string | null
 }
 
 export interface FindingStatsOut {
@@ -304,6 +321,7 @@ export interface ChatSessionOut {
   agentProfileId?: string | null
   providerId: string | null
   requireApproval: boolean
+  autonomyLevel?: AutonomyLevel
   skillNames?: string[] | null
   mcpServerNames?: string[] | null
   forkedFromSessionId?: string | null
@@ -1283,6 +1301,7 @@ export interface MissionIntentOut {
   summary: string
   status: string
   priority: number
+  dependsOn?: string[]
   workerSessionId: string | null
   result: string
 }

@@ -15,7 +15,7 @@ from datetime import datetime
 from sqlalchemy import ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.columns import UtcDateTime
+from app.core.columns import JsonColumn, UtcDateTime
 from app.core.db import Base
 from app.core.timeutil import now_utc
 
@@ -38,6 +38,9 @@ class AgentTask(Base):
     #: 操作约束（授权范围、禁止项）。P1 只存储与展示，执行层在 P2 接。
     scope: Mapped[str] = mapped_column(Text, nullable=False, default="")
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="planning")
+    #: P1-1：DB 持久化执行租约（支持多 worker 互斥与进程崩溃后恢复）。
+    lease_owner: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         UtcDateTime, nullable=False, default=now_utc
     )
@@ -82,6 +85,8 @@ class AgentIntent(Base):
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    #: P1-1：DAG 上游依赖意图 ID 列表（全部达到 done 后本意图才就绪可执行）。
+    depends_on: Mapped[list[str] | None] = mapped_column(JsonColumn, nullable=True)
     #: 领取这条意图的对话会话（worker 的上下文）。
     worker_session_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     result: Mapped[str] = mapped_column(Text, nullable=False, default="")

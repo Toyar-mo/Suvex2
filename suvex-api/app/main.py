@@ -153,8 +153,22 @@ async def lifespan(_app: FastAPI):
         with sla_session_scope() as session:
             findings_service.backfill_sla(session)
             findings_service.backfill_fingerprints(session)
+            from app.agents import graph_service as _graph_service
+
+            stale_tasks = _graph_service.recover_stale_tasks(session)
+            if stale_tasks:
+                logger.warning("启动自愈释放了 %d 个过期 AgentTask 租约并复位运行中意图", stale_tasks)
     except Exception:  # noqa: BLE001
-        logger.exception("补齐修复时限/跨扫描指纹失败（不影响启动）")
+        logger.exception("补齐修复时限/跨扫描指纹/任务租约恢复失败（不影响启动）")
+
+    # P1-1：PostgreSQL LISTEN/NOTIFY 跨 Worker 实时事件桥接（SQLite/测试库自动跳过）。
+    try:
+        from app.events.bus import activity_bus
+
+        if settings.env != "test":
+            activity_bus.start_pg_listener(settings.sync_database_url)
+    except Exception:  # noqa: BLE001
+        logger.warning("ActivityEventBus PG LISTEN/NOTIFY 启动失败（降级为进程内总线）", exc_info=True)
 
     # ★ 调度器要在**孤儿回收之前**启动还是之后？
     # 之后 —— 回收会把上一次运行遗留的 `running` 扫描清掉，
@@ -387,6 +401,13 @@ async def lifespan(_app: FastAPI):
         dropped = chat_sandbox.drop_all_sandboxes()
         if dropped:
             logger.info("已销毁 %d 个驻留的对话沙箱", dropped)
+
+        try:
+            from app.events.bus import activity_bus
+
+            activity_bus.stop_pg_listener()
+        except Exception:  # noqa: BLE001
+            pass
 
         logger.info("Suvex API 已停止")
 

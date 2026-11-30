@@ -276,6 +276,7 @@ export interface ModuleVisualTheme {
 
 export const MODULE_THEMES: Record<string, ModuleVisualTheme> = {
   overview: { from: '#4F46E5', to: '#1E1B4B', rim: 'rgba(199,210,254,0.55)', glow: 'rgba(99,102,241,0.34)', shader: 'indigo' },
+  engagements: { from: '#2563EB', to: '#1E3A8A', rim: 'rgba(191,219,254,0.55)', glow: 'rgba(37,99,235,0.34)', shader: 'indigo' },
   chat: { from: '#7C3AED', to: '#2E1065', rim: 'rgba(221,214,254,0.55)', glow: 'rgba(124,58,237,0.34)', shader: 'indigo' },
   scans: { from: '#2563EB', to: '#1E3A8A', rim: 'rgba(191,219,254,0.55)', glow: 'rgba(37,99,235,0.34)', shader: 'ctf' },
   missions: { from: '#6366F1', to: '#3B0764', rim: 'rgba(224,231,255,0.55)', glow: 'rgba(99,102,241,0.34)', shader: 'studio' },

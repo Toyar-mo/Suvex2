@@ -11,7 +11,7 @@ from datetime import datetime
 from sqlalchemy import Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.columns import UtcDateTime
+from app.core.columns import JsonColumn, UtcDateTime
 from app.core.db import Base
 from app.core.timeutil import now_utc
 
@@ -33,3 +33,22 @@ class ManagedStage(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=now_utc)
     expires_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
     downloaded_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+
+
+class StageOobHit(Base):
+    """P1-2：确定性带外回调（OOB）命中记录表，支撑 SSRF / Blind RCE / XXE 实证。"""
+
+    __tablename__ = "stage_oob_hits"
+    __table_args__ = (
+        Index("ix_stage_oob_hits_token", "token"),
+        Index("ix_stage_oob_hits_received", "received_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), nullable=False)
+    method: Mapped[str] = mapped_column(String(16), nullable=False, default="GET")
+    source_ip: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    path: Mapped[str] = mapped_column(String(512), nullable=False, default="")
+    headers_json: Mapped[dict] = mapped_column(JsonColumn, nullable=False, default=dict)
+    body_preview: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    received_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=now_utc)

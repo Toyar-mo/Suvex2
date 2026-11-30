@@ -12,6 +12,9 @@ import { LoginPage, SetupPage } from '@/pages/AuthPages'
 const OverviewPage = lazy(() =>
   import('@/pages/OverviewPage').then((m) => ({ default: m.OverviewPage })),
 )
+const EngagementWorkspacePage = lazy(() =>
+  import('@/pages/EngagementWorkspacePage').then((m) => ({ default: m.EngagementWorkspacePage })),
+)
 const ChatPage = lazy(() => import('@/pages/ChatPage').then((m) => ({ default: m.ChatPage })))
 const ScansPage = lazy(() => import('@/pages/ScansPage').then((m) => ({ default: m.ScansPage })))
 const ActivityPage = lazy(() =>
@@ -103,6 +106,8 @@ export function AppRoutes() {
         <Route element={<ProtectedShell />}>
           {/* 运行与交互 */}
           <Route path="/overview" element={<OverviewPage />} />
+          <Route path="/engagements" element={<EngagementWorkspacePage />} />
+          <Route path="/engagements/:id" element={<EngagementWorkspacePage />} />
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/scans" element={<ScansPage />} />
           <Route path="/missions" element={<MissionsPage />} />

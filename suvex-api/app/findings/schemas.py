@@ -109,6 +109,28 @@ class FindingOut(CamelModel):
     detail: FindingDetailOut
     # **倒序**（最新在前），契约 §2.2 明确要求
     timeline: list[TimelineEntryOut]
+    # P0-4 & P1-2：跨扫描累计检出次数、结构化验证包与服务端签章（可选附加字段，兼容老前端）
+    seenCount: int = 1
+    proofBundle: dict[str, Any] | None = None
+    attestationSig: str | None = None
+
+
+class ProofVerifyRequest(StrictModel):
+    """P1-2：`POST /findings/{id}/verify-proof` 请求体（可留空直接重放已存 proofBundle）。"""
+
+    proofBundle: dict[str, Any] | None = None
+
+
+class ProofVerifyOut(CamelModel):
+    findingId: str
+    kind: str
+    passed: bool
+    confidence: str
+    summary: str
+    evidence: str
+    attestationSig: str | None = None
+    durationMs: int
+    llmTokensUsed: int = 0
 
 
 class FindingSummaryOut(CamelModel):

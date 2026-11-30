@@ -5,6 +5,7 @@ import {
   Bot,
   ClipboardCheck,
   Cpu,
+  Crosshair,
   FileText,
   Flag,
   FolderOpen,
@@ -34,6 +35,8 @@ export interface NavItem {
   icon: LucideIcon
   blurb: string
   fillsViewport?: boolean
+  /** P1-4：7 核心区主导航 vs 折叠专业子工作面（兼容全部原有路由与 ⌘K） */
+  tier?: 'primary' | 'secondary'
 }
 
 export const NAV_GROUPS: Array<{ id: NavGroupId; label: string }> = [
@@ -52,6 +55,17 @@ export const NAV_ITEMS: NavItem[] = [
     label: '总览',
     icon: Radar,
     blurb: '全局安全态势：运行中任务、实时事件流与待处理风险。',
+    tier: 'primary',
+  },
+  {
+    id: 'engagements',
+    path: '/engagements',
+    group: 'run',
+    label: '战役工作台',
+    shortLabel: '战役',
+    icon: Crosshair,
+    blurb: '统一作战画布：自治滑块、实时纠偏、并行 DAG 编排、零 Token 1-Click Verify 与沙箱快诊。',
+    tier: 'primary',
   },
   {
     id: 'chat',
@@ -62,6 +76,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: MessagesSquare,
     blurb: '直接与安全智能体协作：推理过程、工具调用、人工审批与文件工作区。',
     fillsViewport: true,
+    tier: 'secondary',
   },
   {
     id: 'scans',
@@ -106,19 +121,21 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'findings',
     path: '/findings',
     group: 'output',
-    label: '漏洞发现',
+    label: '漏洞与交付',
     shortLabel: '漏洞',
     icon: ShieldAlert,
-    blurb: '按证据等级与处置状态研判漏洞、检阅 PoC 与修复建议。',
+    blurb: '按证据等级与处置状态研判漏洞、执行零 Token 1-Click Verify 与修复建议。',
+    tier: 'primary',
   },
   {
     id: 'assets',
     path: '/assets',
     group: 'output',
-    label: '资产总览',
+    label: '资产与攻击面',
     shortLabel: '资产',
     icon: Layers,
     blurb: '目标台账与测试覆盖度：哪些目标测透了，哪些从未真正完成检测。',
+    tier: 'primary',
   },
   {
     id: 'reports',
@@ -153,10 +170,11 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'ctf',
     path: '/ctf',
     group: 'automation',
-    label: 'CTF 夺旗',
+    label: '专项竞技场',
     shortLabel: 'CTF',
     icon: Flag,
-    blurb: '赛事同步、题板调度、独立沙箱自动解题、Flag 校验与题解交付。',
+    blurb: '赛事同步、题板调度、多模型赛跑自动解题、Flag 校验与题解交付。',
+    tier: 'primary',
   },
   {
     id: 'ir',
@@ -166,15 +184,17 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: '应急',
     icon: Siren,
     blurb: '上传日志与取证证据包，由智能体自动还原入侵时间线并生成处置工单。',
+    tier: 'secondary',
   },
   {
     id: 'schedules',
     path: '/schedules',
     group: 'automation',
-    label: '定时复查',
+    label: '持续自动化',
     shortLabel: '复查',
     icon: AlarmClock,
     blurb: '配置周期性自动复查计划，追踪下次执行时刻与连续失败告警。',
+    tier: 'primary',
   },
 
   /* 能力与治理 */
@@ -236,10 +256,11 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'settings',
     path: '/settings',
     group: 'config',
-    label: '系统设置',
+    label: '治理与系统',
     shortLabel: '设置',
     icon: Settings2,
-    blurb: '沙箱资源、API 令牌、账号安全与实例深度健康自检。',
+    blurb: '沙箱资源、模型路由、API 令牌、账号安全与实例深度健康自检。',
+    tier: 'primary',
   },
 ]
 

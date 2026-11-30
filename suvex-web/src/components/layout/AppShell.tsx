@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
+  ChevronDown,
+  ChevronRight,
   LogOut,
   Menu,
   Moon,
@@ -53,6 +55,12 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
   const currentNav = NAV_ITEMS.find((item) => isNavActive(item, pathname))
   const fillsViewport = Boolean(currentNav?.fillsViewport)
+  const isSecondaryActive = Boolean(currentNav && currentNav.tier !== 'primary')
+  const [moreOpen, setMoreOpen] = useState(isSecondaryActive)
+
+  useEffect(() => {
+    if (isSecondaryActive) setMoreOpen(true)
+  }, [isSecondaryActive])
 
   useEffect(() => {
     setMobileOpen(false)
@@ -78,7 +86,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
       height: Math.max(16, activeEl.offsetHeight - 12),
       visible: true,
     })
-  }, [pathname, collapsed])
+  }, [pathname, collapsed, moreOpen])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -172,53 +180,118 @@ export function AppShell({ children }: { children?: ReactNode }) {
               className="pointer-events-none absolute left-3 top-0 z-10 w-[3px] rounded-full bg-accent shadow-[0_0_8px_rgba(79,70,229,0.5)] transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             />
           )}
-          {NAV_GROUPS.map((group) => {
-            const items = NAV_ITEMS.filter((i) => i.group === group.id)
-            return (
-              <div key={group.id}>
-                {!isCompact && (
-                  <p className="mb-1.5 px-2 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted">
-                    {group.label}
-                  </p>
+          {/* P1-4：7 核心区主导航（精简信息架构，老路由全部收纳进下方可折叠专业模块且保持直达兼容） */}
+          <div>
+            {!isCompact && (
+              <p className="mb-1.5 px-2 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted">
+                核心工作台
+              </p>
+            )}
+            <div className="space-y-0.5">
+              {NAV_ITEMS.filter((i) => i.tier === 'primary').map((item) => {
+                const active = isNavActive(item, pathname)
+                const Icon = item.icon
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.path}
+                    data-nav-active={active ? 'true' : undefined}
+                    onMouseEnter={() => prefetchRoute(item.path)}
+                    onFocus={() => prefetchRoute(item.path)}
+                    title={isCompact ? item.label : undefined}
+                    className={cn(
+                      'group relative flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-all duration-150 active:scale-[0.985]',
+                      isCompact ? 'justify-center p-2' : 'px-2.5 py-1.5',
+                      active
+                        ? 'bg-surface text-ink shadow-editorial ring-1 ring-accent/25 dark:ring-line'
+                        : 'text-ink-secondary hover:translate-x-[2px] hover:bg-wash/75 hover:text-ink',
+                    )}
+                  >
+                    {active && isMobile && (
+                      <span className="absolute bottom-1.5 left-0 top-1.5 w-[2.5px] rounded-full bg-accent" />
+                    )}
+                    {active ? (
+                      <ModuleTactileIcon moduleId={item.id} icon={Icon} size="xs" />
+                    ) : (
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] text-ink-muted transition-colors group-hover:bg-surface group-hover:text-ink">
+                        <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      </span>
+                    )}
+                    {!isCompact && <span className="truncate">{item.label}</span>}
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* 折叠专业模块抽屉（保留全部 15 个原有子工作面与直达链接） */}
+          <div className="border-t border-line/70 pt-3">
+            {!isCompact && (
+              <button
+                type="button"
+                onClick={() => setMoreOpen((v) => !v)}
+                className="mb-1.5 flex w-full items-center justify-between rounded-md px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted hover:bg-wash/60 hover:text-ink"
+              >
+                <span>
+                  专业子模块 ({NAV_ITEMS.filter((i) => i.tier !== 'primary').length})
+                </span>
+                {moreOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
                 )}
-                <div className="space-y-0.5">
-                  {items.map((item) => {
-                    const active = isNavActive(item, pathname)
-                    const Icon = item.icon
-                    return (
-                      <Link
-                        key={item.id}
-                        to={item.path}
-                        data-nav-active={active ? 'true' : undefined}
-                        onMouseEnter={() => prefetchRoute(item.path)}
-                        onFocus={() => prefetchRoute(item.path)}
-                        title={isCompact ? item.label : undefined}
-                        className={cn(
-                          'group relative flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-all duration-150 active:scale-[0.985]',
-                          isCompact ? 'justify-center p-2' : 'px-2.5 py-1.5',
-                          active
-                            ? 'bg-surface text-ink shadow-editorial ring-1 ring-accent/25 dark:ring-line'
-                            : 'text-ink-secondary hover:translate-x-[2px] hover:bg-wash/75 hover:text-ink',
-                        )}
-                      >
-                        {active && isMobile && (
-                          <span className="absolute bottom-1.5 left-0 top-1.5 w-[2.5px] rounded-full bg-accent" />
-                        )}
-                        {active ? (
-                          <ModuleTactileIcon moduleId={item.id} icon={Icon} size="xs" />
-                        ) : (
-                          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] text-ink-muted transition-colors group-hover:bg-surface group-hover:text-ink">
-                            <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
-                          </span>
-                        )}
-                        {!isCompact && <span className="truncate">{item.label}</span>}
-                      </Link>
-                    )
-                  })}
-                </div>
-              </div>
-            )
-          })}
+              </button>
+            )}
+            {(moreOpen || isCompact) &&
+              NAV_GROUPS.map((group) => {
+                const items = NAV_ITEMS.filter((i) => i.group === group.id && i.tier !== 'primary')
+                if (items.length === 0) return null
+                return (
+                  <div key={group.id} className="mt-2.5 first:mt-0">
+                    {!isCompact && (
+                      <p className="mb-1 px-2 text-[10px] font-medium tracking-[0.06em] text-ink-muted/80">
+                        {group.label}
+                      </p>
+                    )}
+                    <div className="space-y-0.5">
+                      {items.map((item) => {
+                        const active = isNavActive(item, pathname)
+                        const Icon = item.icon
+                        return (
+                          <Link
+                            key={item.id}
+                            to={item.path}
+                            data-nav-active={active ? 'true' : undefined}
+                            onMouseEnter={() => prefetchRoute(item.path)}
+                            onFocus={() => prefetchRoute(item.path)}
+                            title={isCompact ? item.label : undefined}
+                            className={cn(
+                              'group relative flex items-center gap-2.5 rounded-lg text-[12.5px] font-medium transition-all duration-150 active:scale-[0.985]',
+                              isCompact ? 'justify-center p-2' : 'px-2.5 py-1.5',
+                              active
+                                ? 'bg-surface text-ink shadow-editorial ring-1 ring-accent/25 dark:ring-line'
+                                : 'text-ink-secondary hover:translate-x-[2px] hover:bg-wash/75 hover:text-ink',
+                            )}
+                          >
+                            {active && isMobile && (
+                              <span className="absolute bottom-1.5 left-0 top-1.5 w-[2.5px] rounded-full bg-accent" />
+                            )}
+                            {active ? (
+                              <ModuleTactileIcon moduleId={item.id} icon={Icon} size="xs" />
+                            ) : (
+                              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] text-ink-muted transition-colors group-hover:bg-surface group-hover:text-ink">
+                                <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                              </span>
+                            )}
+                            {!isCompact && <span className="truncate">{item.label}</span>}
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+          </div>
         </nav>
 
         {/* Footer Controls */}

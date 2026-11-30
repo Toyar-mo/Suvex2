@@ -4,6 +4,33 @@
 
 ---
 
+## [2.2.0] - 2026-11-30
+
+### Architecture & Security（P0 安全与成本基线加固）
+- **抗间接提示词注入守卫（IPI Guard）**：新增 `app/core/ipi_guard.py`，为所有工具输出与目标回显注入按会话稳定派生的 `<untrusted_data nonce="..." source="...">` 随机边界隔离标签（不破坏 Prompt Prefix KV Cache），剥离零宽/BiDi/Unicode Tag 隐写字符，并在外层检测中英文指令覆盖与伪造 `ACTION:` 载荷。
+- **Scope 出站守卫全链路闭环与网桥 ICC 隔离**：将 `chat_scope.reject_reason` 接入 `verify_http`（含 `replay` / `differential`）与 `browser` 全子命令；`ensure_pentest_network()` 自动检查并迁移 Docker 隔离网桥至 `enable_icc=false`。
+- **Prompt Prefix Cache 零破坏与 Anthropic 显式缓存**：静态 `system` 跨回合字节稳定，动态待办与步数状态移至末尾 `<live_state>` 块；`LlmGateway` 支持 Anthropic `cache_control: ephemeral` 断点（由 `SUPEX_LLM_PROMPT_CACHING` 控制）。
+- **确定性 L2 证据门槛与跨扫描漏洞去重**：未携带服务端确定性复现签章的模型自宣 `L2` 自动封顶 `L1`；`findings` 新增 `canonical_fingerprint`、`seen_count`、`last_seen_at`、`last_seen_scan_id`（迁移 `t0b1c2d3e4f5`），支持跨扫描同资产归并、轮询幂等与已修复漏洞复发自动重开。
+- **沙箱容器生命周期账本与遥测缓存**：新增 `sandbox_instances` 表持久化追踪容器全生命周期并启动对账；`system/telemetry` 增加 3 秒 TTL 缓存与账本运行计数。
+
+### Added（P1 并行运行时、确定性验证包与 7 区作战驾驶舱）
+- **并行 DAG 编排、DB 租约与 PostgreSQL `LISTEN/NOTIFY` 事件总线**：
+  - `AgentIntent` 新增 `depends_on` 依赖拓扑字段与 `ready_intents()` 调度，`AgentTask` 新增 `lease_owner` / `heartbeat_at` 租约互斥与启动断线恢复 `recover_stale_tasks()`。
+  - `runner_service` 升级为 `asyncio.gather` + `Semaphore(3)` 独立数据库会话并行执行 Worker；`events/bus.py` 新增零 Redis 依赖的 PostgreSQL `LISTEN/NOTIFY`（`suvex_activity_events`）跨进程实时扇出。
+- **三档自治滑块与运行中即时纠偏（Live Steering）**：
+  - `ChatSession` 新增 `autonomy_level`（`copilot` / `supervised` / `autonomous`），与审批策略双向同步；新增 `POST /chat/sessions/{id}/steer` 纠偏接口。
+- **零 Token 一键确定性复现（`ProofBundle`）与内置 OOB 回调接收器**：
+  - 新增 `stage_oob_hits` 表与 `POST /stage/oob`、免登录令牌校验 `GET/POST/PUT/HEAD /stage/oob/{token}` 及命中查询（自动脱敏 `Authorization` / `Cookie` 头）。
+  - 新增 `app/findings/proof_validator.py` 与 `PUT /findings/{id}/proof-bundle`、`POST /findings/{id}/verify-proof`（支持 `http_replay` / `cross_identity_diff` / `oob_callback` 确定性重放并签发 HMAC `v1:...` 签章，`llmTokensUsed: 0`）。
+  - Alembic 迁移 `u1c2d3e4f5a6` 同步落地所有 P1 表与列并验证可逆升级/降级。
+- **执行面专项工具与 MCP 发现缓存**：
+  - 新增 `output_summarizer` 自动提炼 `nmap` / `ffuf` / `gobuster` 等高噪工具信号；新增 `cross_auth_matrix` 跨凭据越权（BOLA/IDOR）矩阵探测工具（密文读取凭据库且不回显明文）与 `pty_open` / `pty_send` / `pty_read` / `pty_close` 容器内 `tmux` 交互式终端工具；MCP 工具发现新增 60 秒 TTL 缓存。
+- **前端统一作战驾驶舱与 7 区信息架构收敛**：
+  - 侧边栏收敛为 7 大核心一级区（`总览`、`作战工作台 /engagements`、`资产与拓扑`、`漏洞中心`、`CTF 夺旗`、`定时与回归`、`设置`），原有 15 个专业子模块折叠至可自动展开的二级抽屉，完整保留全部 22 条路由与 `⌘K` 全局跳转。
+  - 新增 `EngagementWorkspacePage` 集成自治滑块、实时纠偏、并行 DAG 依赖图、一键复现、快捷沙箱终端与 OOB 探针；`FindingsPage` 新增跨扫描检出次数徽章、`已签章 L2` 标识与零 Token 一键复现按钮；`ChatPage` 页头内联三档自治滑块。
+
+---
+
 ## [2.1.2] - 2026-11-30
 
 ### Security（安全加固）

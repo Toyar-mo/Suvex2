@@ -283,6 +283,11 @@ class ChatSession(Base):
         Boolean, nullable=False, default=False, server_default="0"
     )
 
+    #: P1-1：三档自治滑块（copilot=每步执行工具均确认 / supervised=高危动作确认 / autonomous=护栏内全自主）。
+    autonomy_level: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="autonomous", server_default="autonomous"
+    )
+
     #: 自动放行截止时间（v1.83）。None = 关闭；非空 = 该时刻前跳过审批。
     auto_approve_until: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 

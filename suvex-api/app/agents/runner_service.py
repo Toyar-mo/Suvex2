@@ -76,14 +76,8 @@ PLANNER_TOOLS = (
 def open_intents(
     db: Session, task: AgentTask, limit: int = MAX_INTENTS_PER_ROUND
 ) -> list[AgentIntent]:
-    return list(
-        db.execute(
-            select(AgentIntent)
-            .where(AgentIntent.task_id == task.id, AgentIntent.status == "open")
-            .order_by(AgentIntent.priority.desc(), AgentIntent.seq)
-            .limit(limit)
-        ).scalars()
-    )
+    """返回符合 DAG 依赖关系、当前就绪可执行的 open 意图（P1-1）。"""
+    return graph_service.ready_intents(db, task=task, limit=limit)
 
 
 def _has_open_goals(db: Session, task: AgentTask) -> bool:
@@ -259,6 +253,42 @@ async def _run_worker(
             pass
 
 
+DEFAULT_MAX_CONCURRENCY = 3
+
+
+async def _run_worker_isolated(
+    *,
+    task_id: str,
+    intent_id: str,
+    identity: Any,
+    turn_runner: Any,
+    persona: str,
+    tools: tuple[str, ...],
+    sem: asyncio.Semaphore,
+) -> bool:
+    """P1-1：每个并发 worker 持有独立 DB Session，安全并行执行 DAG 就绪节点。"""
+    from app.core.db import get_session_factory
+
+    async with sem:
+        worker_db = get_session_factory()()
+        try:
+            task = worker_db.get(AgentTask, task_id)
+            intent = worker_db.get(AgentIntent, intent_id)
+            if task is None or intent is None or intent.status != "open":
+                return False
+            return await _run_worker(
+                worker_db,
+                task,
+                intent,
+                identity,
+                turn_runner,
+                persona=persona,
+                tools=tools,
+            )
+        finally:
+            worker_db.close()
+
+
 async def run_task(
     *,
     task_id: str,
@@ -266,27 +296,57 @@ async def run_task(
     turn_runner: Any = None,
     worker_persona: str = "worker",
     worker_tools: tuple[str, ...] = WORKER_TOOLS,
+    max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
 ) -> int:
-    """后台执行整个任务；返回实际启动的 worker 数。"""
+    """后台并行执行 DAG 任务（带 DB 租约防多 worker 并发冲突）；返回实际启动的 worker 数。"""
+    import os
+    import uuid
+    from datetime import timedelta
+
     from app.core.db import get_session_factory
+    from app.core.timeutil import now_utc
 
     if task_id in _ACTIVE:
         return 0
     _ACTIVE.add(task_id)
+    lease_owner = f"pid:{os.getpid()}:{uuid.uuid4().hex[:8]}"
     db = get_session_factory()()
     started = 0
+    lease_acquired = False
     try:
         task = db.get(AgentTask, task_id)
         if task is None:
             return 0
+        # P1-1：DB 级租约互斥，防止多 worker 重复执行同一任务（过期 300s 可抢占恢复）。
+        now = now_utc()
+        stale_cutoff = now - timedelta(seconds=300)
+        if (
+            task.lease_owner
+            and task.lease_owner != lease_owner
+            and task.heartbeat_at is not None
+            and task.heartbeat_at > stale_cutoff
+        ):
+            return 0
+        task.lease_owner = lease_owner
+        task.heartbeat_at = now
+        db.commit()
+        lease_acquired = True
+
         # 新建任务只有 objective、还没有目标时，先把 objective 作为首个目标；
         # 否则队列空 + 无 open goal 会让“执行”什么都不做。
         if not list(graph_service.graph(db, task=task)["goals"]) and task.objective.strip():
             graph_service.add_goal(db, task=task, text=task.objective[:2000])
-        for _ in range(MAX_PLANNER_ROUNDS):
+
+        concurrency = max(1, min(int(max_concurrency or 1), MAX_INTENTS_PER_ROUND))
+        sem = asyncio.Semaphore(concurrency)
+
+        for _ in range(MAX_PLANNER_ROUNDS * 2):
+            db.expire_all()
             task = db.get(AgentTask, task_id)
             if task is None or task.status in {"completed", "cancelled"}:
                 break
+            task.heartbeat_at = now_utc()
+            db.commit()
 
             intents = open_intents(db, task)
             if not intents:
@@ -296,25 +356,59 @@ async def run_task(
                 if added == 0:
                     break
                 intents = open_intents(db, task)
-
-            for intent in intents:
-                if started >= MAX_INTENTS_PER_RUN:
+                if not intents:
                     break
-                if await _run_worker(
-                    db,
-                    task,
-                    intent,
-                    identity,
-                    turn_runner,
-                    persona=worker_persona,
-                    tools=worker_tools,
-                ):
-                    started += 1
+
+            remaining_budget = MAX_INTENTS_PER_RUN - started
+            if remaining_budget <= 0:
+                break
+            batch = intents[:remaining_budget]
+
+            if concurrency == 1 or len(batch) == 1:
+                for intent in batch:
+                    if await _run_worker(
+                        db,
+                        task,
+                        intent,
+                        identity,
+                        turn_runner,
+                        persona=worker_persona,
+                        tools=worker_tools,
+                    ):
+                        started += 1
+            else:
+                # P1-1：同一 DAG 层级多个就绪意图并发执行，彼此通过独立 Session 隔离。
+                results = await asyncio.gather(
+                    *(
+                        _run_worker_isolated(
+                            task_id=task.id,
+                            intent_id=intent.id,
+                            identity=identity,
+                            turn_runner=turn_runner,
+                            persona=worker_persona,
+                            tools=worker_tools,
+                            sem=sem,
+                        )
+                        for intent in batch
+                    ),
+                    return_exceptions=True,
+                )
+                started += sum(1 for r in results if r is True)
 
             if started >= MAX_INTENTS_PER_RUN:
                 break
         return started
     finally:
+        if lease_acquired:
+            try:
+                db.expire_all()
+                t = db.get(AgentTask, task_id)
+                if t is not None and t.lease_owner == lease_owner:
+                    t.lease_owner = None
+                    t.heartbeat_at = None
+                    db.commit()
+            except Exception:  # noqa: BLE001
+                db.rollback()
         _ACTIVE.discard(task_id)
         db.close()
 

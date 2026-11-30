@@ -39,6 +39,7 @@ from app.providers.models import ProviderAccount  # noqa: F401
 from app.reports.models import Report, ReportFinding  # noqa: F401
 from app.scans.models import Scan  # noqa: F401
 from app.schedules.models import ScanSchedule  # noqa: F401
+from app.stage.models import ManagedStage, StageOobHit  # noqa: F401
 from app.settings.models import (  # noqa: F401
     FindingSlaConfig,
     KernelConfig,
@@ -84,4 +85,6 @@ __all__ = [
     "KernelConfig",
     "KernelEnvironment",
     "KernelSubmission",
+    "ManagedStage",
+    "StageOobHit",
 ]

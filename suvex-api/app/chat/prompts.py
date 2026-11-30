@@ -582,6 +582,42 @@ CHAT_TOOLS: tuple[ChatToolSpec, ...] = (
         description="有证据时把目标标为 met；最后一个目标完成时任务自动结束。",
         params="goal_id（必填）、evidence（必填，真实证据）",
     ),
+    ChatToolSpec(
+        name="cross_auth_matrix",
+        label="多角色越权矩阵",
+        description=(
+            "使用匿名基线 + 凭据库匹配角色或自定义角色，对同一授权端点并发发送对照请求，"
+            "自动识别未授权访问与 BOLA/IDOR 越权（绝不回显明文凭据）。"
+        ),
+        params="url（必填）、method（可选）、headers/body（可选）、personas（可选角色数组）、include_vault（默认 true）",
+        scope="scan",
+    ),
+    ChatToolSpec(
+        name="pty_open",
+        label="打开交互 PTY",
+        description="在沙箱内启动持久化交互终端（支持 gdb / msfconsole / ssh / nc / python3 -i），跨轮保持状态。",
+        params="command（可选，默认 /bin/bash）、pty_id（可选名称）",
+        scope="scan",
+    ),
+    ChatToolSpec(
+        name="pty_send",
+        label="发送交互输入",
+        description="向已打开的持久化 PTY 发送按键/命令并捕获最新屏幕输出。",
+        params="pty_id（必填）、input（文本）、enter（默认 true）、wait_seconds（默认 0.6）",
+        scope="scan",
+    ),
+    ChatToolSpec(
+        name="pty_read",
+        label="读取 PTY 缓冲",
+        description="读取持久化 PTY 最近 N 行屏幕输出（不发送新输入）。",
+        params="pty_id（必填）、lines（默认 120）",
+    ),
+    ChatToolSpec(
+        name="pty_close",
+        label="关闭交互 PTY",
+        description="终止并清理指定的持久化 PTY 会话。",
+        params="pty_id（必填）",
+    ),
 )
 
 #: 名字集合，供 engine 做"模型是不是在编工具名"的快速判断。
@@ -1032,6 +1068,73 @@ _TOOL_PARAM_SCHEMAS: dict[str, dict[str, object]] = {
         "type": "object",
         "properties": {"task_id": {"type": "string"}, "text": {"type": "string"}},
         "required": ["task_id", "text"],
+    },
+    "cross_auth_matrix": {
+        "type": "object",
+        "properties": {
+            "url": {"type": "string", "description": "要测试越权的授权端点 URL"},
+            "method": {"type": "string", "description": "HTTP 方法，默认 GET"},
+            "headers": {
+                "type": "object",
+                "additionalProperties": {"type": "string"},
+                "description": "所有角色共用的基础请求头（可选）",
+            },
+            "body": {"type": "string", "description": "请求体（可选）"},
+            "include_vault": {
+                "type": "boolean",
+                "description": "是否自动从加密凭据库加载该目标的已存角色（默认 true）",
+            },
+            "personas": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string"},
+                        "headers": {
+                            "type": "object",
+                            "additionalProperties": {"type": "string"},
+                        },
+                        "cookie": {"type": "string"},
+                    },
+                },
+                "description": "额外指定的角色列表（可选）",
+            },
+        },
+        "required": ["url"],
+    },
+    "pty_open": {
+        "type": "object",
+        "properties": {
+            "command": {"type": "string", "description": "启动命令，如 gdb ./vuln 或 /bin/bash"},
+            "pty_id": {"type": "string", "description": "自定义会话标识（可选）"},
+        },
+        "required": [],
+    },
+    "pty_send": {
+        "type": "object",
+        "properties": {
+            "pty_id": {"type": "string", "description": "PTY 会话标识"},
+            "input": {"type": "string", "description": "要发送的命令或按键文本"},
+            "enter": {"type": "boolean", "description": "是否在末尾发送回车（默认 true）"},
+            "wait_seconds": {"type": "number", "description": "等待回显秒数（默认 0.6）"},
+            "lines": {"type": "integer", "description": "返回屏幕末尾行数（默认 120）"},
+        },
+        "required": ["pty_id"],
+    },
+    "pty_read": {
+        "type": "object",
+        "properties": {
+            "pty_id": {"type": "string", "description": "PTY 会话标识"},
+            "lines": {"type": "integer", "description": "读取末尾行数（默认 120）"},
+        },
+        "required": ["pty_id"],
+    },
+    "pty_close": {
+        "type": "object",
+        "properties": {
+            "pty_id": {"type": "string", "description": "要关闭的 PTY 会话标识"},
+        },
+        "required": ["pty_id"],
     },
     "add_agent_intent": {
         "type": "object",

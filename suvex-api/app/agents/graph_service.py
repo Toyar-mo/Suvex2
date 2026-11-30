@@ -98,6 +98,7 @@ def add_intent(
     summary: str,
     goal_id: str | None = None,
     priority: int = 5,
+    depends_on: list[str] | None = None,
 ) -> AgentIntent:
     summary = (summary or "").strip()
     if not summary:
@@ -108,6 +109,18 @@ def add_intent(
         goal = db.get(AgentGoal, goal_id)
         if goal is None or goal.task_id != task.id:
             raise ApiError.validation("goal_id 不属于这个任务")
+    clean_deps: list[str] = []
+    if depends_on:
+        seen_deps: set[str] = set()
+        for dep_id in depends_on:
+            dep = str(dep_id or "").strip()
+            if not dep or dep in seen_deps:
+                continue
+            upstream = db.get(AgentIntent, dep)
+            if upstream is None or upstream.task_id != task.id:
+                raise ApiError.validation(f"上游依赖意图不存在或不属于本任务：{dep}")
+            seen_deps.add(dep)
+            clean_deps.append(dep)
     seq = (
         db.scalar(select(func.max(AgentIntent.seq)).where(AgentIntent.task_id == task.id))
         or 0
@@ -119,12 +132,68 @@ def add_intent(
         seq=seq,
         summary=summary[:2000],
         priority=max(0, min(int(priority), 10)),
+        depends_on=clean_deps or None,
     )
     db.add(row)
     task.status = "running" if task.status == "planning" else task.status
     db.commit()
     db.refresh(row)
     return row
+
+
+def ready_intents(db: Session, *, task: AgentTask, limit: int = 16) -> list[AgentIntent]:
+    """P1-1：按真实 DAG 依赖返回已就绪（全部 `depends_on` 均已 `done`）的 open 意图。"""
+    all_intents = list(
+        db.execute(
+            select(AgentIntent)
+            .where(AgentIntent.task_id == task.id)
+            .order_by(AgentIntent.priority.desc(), AgentIntent.seq)
+        ).scalars()
+    )
+    done_ids = {item.id for item in all_intents if item.status == "done"}
+    ready: list[AgentIntent] = []
+    for item in all_intents:
+        if item.status != "open":
+            continue
+        deps = list(getattr(item, "depends_on", None) or [])
+        if all(dep in done_ids for dep in deps):
+            ready.append(item)
+            if len(ready) >= limit:
+                break
+    return ready
+
+
+def recover_stale_tasks(db: Session, *, lease_ttl_seconds: int = 300) -> int:
+    """P1-1：启动自愈——释放上次进程崩溃遗留的过期任务租约，并将孤儿 running 意图复位为 open。"""
+    from datetime import timedelta
+
+    cutoff = now_utc() - timedelta(seconds=max(30, int(lease_ttl_seconds)))
+    stale_tasks = list(
+        db.execute(
+            select(AgentTask).where(
+                AgentTask.lease_owner.is_not(None),
+                (AgentTask.heartbeat_at.is_(None)) | (AgentTask.heartbeat_at < cutoff),
+            )
+        ).scalars()
+    )
+    recovered = 0
+    for task in stale_tasks:
+        task.lease_owner = None
+        task.heartbeat_at = None
+        orphan_intents = list(
+            db.execute(
+                select(AgentIntent).where(
+                    AgentIntent.task_id == task.id, AgentIntent.status == "running"
+                )
+            ).scalars()
+        )
+        for itn in orphan_intents:
+            itn.status = "open"
+            itn.worker_session_id = None
+        recovered += 1
+    if recovered:
+        db.commit()
+    return recovered
 
 
 def claim_intent(

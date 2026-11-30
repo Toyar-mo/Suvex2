@@ -90,6 +90,7 @@ def add_intent(task_id: str, payload: AgentIntentIn, identity: AdminDep, db: DbD
             summary=payload.summary,
             goal_id=payload.goalId,
             priority=payload.priority,
+            depends_on=payload.dependsOn,
         )
     )
 

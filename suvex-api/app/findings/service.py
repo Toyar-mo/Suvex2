@@ -1722,6 +1722,9 @@ def to_detail(finding: Finding) -> FindingOut:
             )
             for entry in finding.timeline
         ],
+        seenCount=int(getattr(finding, "seen_count", 1) or 1),
+        proofBundle=getattr(finding, "proof_bundle", None),
+        attestationSig=getattr(finding, "attestation_sig", None),
     )
 
 

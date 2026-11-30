@@ -1030,6 +1030,20 @@ def interject(
 
 
 @router.post(
+    "/chat/sessions/{session_id}/steer",
+    response_model=ChatMessageOut,
+    summary="运行中实时纠偏（Live Mid-Run Steering，与 /interject 同源）",
+)
+def steer_running_turn(
+    session_id: str,
+    payload: ChatInterjectIn,
+    db: DbSession,
+    identity: Reader,
+) -> ChatMessageOut:
+    return interject(session_id=session_id, payload=payload, db=db, identity=identity)
+
+
+@router.post(
     "/chat/sessions/{session_id}/interrupt",
     summary="中断正在跑的那一轮（并继续 / 彻底停止）",
 )

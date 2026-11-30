@@ -26,7 +26,6 @@ import {
   Play,
   Send,
   ShieldAlert,
-  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Square,
@@ -2050,11 +2049,45 @@ export function ChatPage() {
                     {currentDetail.project}
                   </Badge>
                 )}
-                {currentDetail?.requireApproval && (
-                  <Badge className="shrink-0 border-amber-300/70 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                    <ShieldCheck className="h-2.5 w-2.5" />
-                    人工审批
-                  </Badge>
+                {currentDetail && (
+                  <select
+                    aria-label="自治滑块"
+                    value={
+                      currentDetail.autonomyLevel ||
+                      (currentDetail.requireApproval ? 'supervised' : 'autonomous')
+                    }
+                    onChange={async (e) => {
+                      const level = e.target.value as 'copilot' | 'supervised' | 'autonomous'
+                      try {
+                        const updated = await api.updateChatSettings(currentDetail.id, {
+                          autonomyLevel: level,
+                        })
+                        setDetail((prev) => (prev ? { ...prev, ...updated } : prev))
+                        setSessions((prev) =>
+                          prev.map((s) => (s.id === updated.id ? { ...s, ...updated } : s)),
+                        )
+                        push(
+                          level === 'copilot'
+                            ? '自治档位：Copilot（每步执行工具确认）'
+                            : level === 'supervised'
+                              ? '自治档位：Supervised（高危动作确认）'
+                              : '自治档位：Autonomous（护栏内全自主）',
+                          'success',
+                        )
+                      } catch (err) {
+                        push(
+                          err instanceof ApiClientError ? err.message : '切换自治档位失败',
+                          'error',
+                        )
+                      }
+                    }}
+                    className="h-6 shrink-0 rounded-md border border-line bg-subtle px-1.5 text-[11px] font-medium text-ink-secondary hover:border-line-strong hover:text-ink"
+                    title="自治滑块（Autonomy Slider）：Copilot 逐步确认 / Supervised 高危审批 / Autonomous 护栏全自主"
+                  >
+                    <option value="copilot">Copilot · 逐步确认</option>
+                    <option value="supervised">Supervised · 高危审批</option>
+                    <option value="autonomous">Autonomous · 全自主</option>
+                  </select>
                 )}
                 {currentDetail?.challenge && (
                   <Badge className="shrink-0 border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">

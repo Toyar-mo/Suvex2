@@ -22,6 +22,7 @@ class AgentIntentIn(StrictModel):
     summary: str = Field(min_length=1, max_length=2000)
     goalId: str | None = None
     priority: int = Field(default=5, ge=0, le=10)
+    dependsOn: list[str] = Field(default_factory=list, max_length=20)
 
 
 class IntentFinishIn(StrictModel):
@@ -56,6 +57,7 @@ class IntentOut(CamelModel):
     summary: str
     status: str
     priority: int
+    dependsOn: list[str] = []
     workerSessionId: str | None
     result: str
 
@@ -68,6 +70,7 @@ class IntentOut(CamelModel):
             summary=row.summary,
             status=row.status,
             priority=row.priority,
+            dependsOn=list(getattr(row, "depends_on", None) or []),
             workerSessionId=row.worker_session_id,
             result=row.result,
         )

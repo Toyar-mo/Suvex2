@@ -619,8 +619,13 @@ def update_settings(db: Session, *, session: ChatSession, payload: Any) -> ChatS
     if "providerId" in fields:
         session.provider_id = payload.providerId or None
 
-    if "requireApproval" in fields and payload.requireApproval is not None:
+    if "autonomyLevel" in fields and payload.autonomyLevel is not None:
+        level = str(payload.autonomyLevel)
+        session.autonomy_level = level
+        session.require_approval = level in ("copilot", "supervised")
+    elif "requireApproval" in fields and payload.requireApproval is not None:
         session.require_approval = bool(payload.requireApproval)
+        session.autonomy_level = "supervised" if session.require_approval else "autonomous"
 
     if "autoApproveHours" in fields:
         hours = int(payload.autoApproveHours or 0)

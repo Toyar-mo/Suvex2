@@ -729,6 +729,7 @@ def test_detail_endpoint_returns_the_contract_shape(
     assert set(body) == {
         "id", "scanId", "severity", "category", "title", "target",
         "verification", "status", "discoveredAt", "detail", "timeline",
+        "seenCount", "proofBundle", "attestationSig",
     }
     assert set(body["detail"]) == {
         "description", "affected", "reasoning", "evidence", "poc", "remediation",

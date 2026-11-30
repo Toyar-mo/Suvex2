@@ -1208,11 +1208,13 @@ async def stream_run_shell(
         return f"命令超时（{timeout} 秒）已被容器内 timeout 终止。\n{result.stdout}"
     out = result.stdout
     if len(out) > runner.MAX_TOOL_OUTPUT_CHARS:
-        return (
-            runner._clip_both_ends(out, runner.MAX_TOOL_OUTPUT_CHARS)
-            + f"\n\n⚠️ 输出被截断：原长 {len(out)} 字符，上限 {runner.MAX_TOOL_OUTPUT_CHARS}。"
-            "\n**你看到的是头尾两段，中间被省略了。** 如果刚找的东西没出现，"
-            "它可能在中间 —— 用 `head`/`grep`/`sed -n 'X,Yp'` 缩小范围再看，"
-            "不要因为没看到就断定不存在。"
+        from app.core.output_summarizer import summarize_tool_output
+
+        summarized, _did = summarize_tool_output(
+            out,
+            tool="run_shell",
+            command=command,
+            max_chars=runner.MAX_TOOL_OUTPUT_CHARS,
         )
+        return summarized
     return out

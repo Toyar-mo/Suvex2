@@ -267,10 +267,32 @@ class McpToolCatalog:
         }
 
 
+_MCP_DISCOVERY_CACHE_TTL = _env_float("SUPEX_CHAT_MCP_CACHE_TTL", 60.0)
+_DISCOVERY_CACHE: dict[tuple[Any, ...], tuple[float, McpServerStatus, list[dict[str, Any]]]] = {}
+
+
+def clear_discovery_cache() -> None:
+    """清空 MCP 发现缓存（变更 MCP 配置或测试时调用）。"""
+    _DISCOVERY_CACHE.clear()
+
+
 async def _discover_one(
     cfg: mcp_mod.McpServerConfig,
 ) -> tuple[McpServerStatus, list[dict[str, Any]]]:
-    """试连一台 server 并取工具清单。任何失败都收成一条状态，不抛。"""
+    """试连一台 server 并取工具清单（P1-3：成功结果缓存 60s 避免每轮重复握手）。任何失败都收成一条状态，不抛。"""
+    import time as _time
+
+    cache_key = (
+        cfg.name,
+        getattr(cfg, "type", "stdio"),
+        getattr(cfg, "url", ""),
+        getattr(cfg, "command", ""),
+        tuple(getattr(cfg, "args", ()) or ()),
+    )
+    now = _time.monotonic()
+    cached = _DISCOVERY_CACHE.get(cache_key)
+    if cached is not None and (now - cached[0]) < _MCP_DISCOVERY_CACHE_TTL:
+        return cached[1], list(cached[2])
 
     async def _list() -> list[dict[str, Any]]:
         async with mcp_mod.McpClient(cfg) as client:
@@ -303,7 +325,9 @@ async def _discover_one(
             ),
             [],
         )
-    return McpServerStatus(name=cfg.name, connected=True, tool_count=len(tools)), tools
+    status = McpServerStatus(name=cfg.name, connected=True, tool_count=len(tools))
+    _DISCOVERY_CACHE[cache_key] = (_time.monotonic(), status, list(tools))
+    return status, tools
 
 
 def _normalize_schema(raw: Any) -> dict[str, Any]:

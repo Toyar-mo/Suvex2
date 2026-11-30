@@ -45,6 +45,8 @@ from app.findings.schemas import (
     FindingOut,
     FindingStatsOut,
     FindingSummaryOut,
+    ProofVerifyOut,
+    ProofVerifyRequest,
     RemediationOut,
     StatusChangeRequest,
     VerificationContextOut,
@@ -851,3 +853,49 @@ def read_verification_context(
     return VerificationContextOut.model_validate(
         context_mod.verification_context(db, service.get_finding(db, findingId))
     )
+
+
+@router.put(
+    "/{findingId}/proof-bundle",
+    response_model=FindingOut,
+    summary="为漏洞附加或更新结构化确定性验证包（ProofBundle）",
+)
+def put_proof_bundle(
+    findingId: str,  # noqa: N803
+    payload: ProofVerifyRequest,
+    _identity: ScanDep,
+    db: DbDep,
+) -> FindingOut:
+    from app.findings import proof_validator
+
+    finding = service.get_finding(db, findingId)
+    if payload.proofBundle is None:
+        raise ApiError.validation("proofBundle 不能为空")
+    finding.proof_bundle = proof_validator.validate_proof_bundle_shape(payload.proofBundle)
+    finding.updated_at = now_utc()
+    db.commit()
+    db.refresh(finding)
+    return service.to_detail(finding)
+
+
+@router.post(
+    "/{findingId}/verify-proof",
+    response_model=ProofVerifyOut,
+    summary="零 Token 一键确定性实证复测（1-Click Verify）",
+)
+def verify_finding_proof(
+    findingId: str,  # noqa: N803
+    _identity: ScanDep,
+    db: DbDep,
+    payload: ProofVerifyRequest | None = None,
+) -> ProofVerifyOut:
+    """按结构化 ProofBundle 执行代码级重放/双身份对照/OOB 核验（0 LLM Token）。"""
+    from app.findings import proof_validator
+
+    finding = service.get_finding(db, findingId)
+    outcome = proof_validator.run_proof_bundle(
+        db,
+        finding,
+        override_bundle=payload.proofBundle if payload is not None else None,
+    )
+    return ProofVerifyOut.model_validate(outcome.to_dict())
