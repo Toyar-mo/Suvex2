@@ -30,6 +30,7 @@ import {
   EmptyState,
   Input,
   Modal,
+  OptionSwitcher,
   PageHeader,
   Select,
   Skeleton,
@@ -465,30 +466,31 @@ export function ToolsPage() {
       />
 
       {/* Tabs */}
-      <div className="mb-6 flex flex-wrap gap-2 border-b border-line pb-3">
-        {[
-          { id: 'builtin' as const, label: `内置工具 (${toolsData?.tools.length ?? 0})`, icon: Wrench },
-          { id: 'mcp' as const, label: `MCP 外部连接 (${mcpServers.length})`, icon: Plug },
-          { id: 'recipes' as const, label: `沙箱命令配方 (${recipesData?.total ?? 0})`, icon: Terminal },
-        ].map((t) => {
-          const Icon = t.icon
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors',
-                tab === t.id
-                  ? 'bg-ink text-canvas'
-                  : 'border border-line bg-surface text-ink-secondary hover:bg-subtle',
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {t.label}
-            </button>
-          )
-        })}
+      <div className="mb-6 overflow-x-auto pb-1">
+        <OptionSwitcher
+          mode="tabs"
+          ariaLabel="工具与 MCP 分类"
+          tone="accent"
+          value={tab}
+          onChange={setTab}
+          options={[
+            {
+              value: 'builtin',
+              label: `内置工具 (${toolsData?.tools.length ?? 0})`,
+              icon: <Wrench className="h-3.5 w-3.5" />,
+            },
+            {
+              value: 'mcp',
+              label: `MCP 外部连接 (${mcpServers.length})`,
+              icon: <Plug className="h-3.5 w-3.5" />,
+            },
+            {
+              value: 'recipes',
+              label: `沙箱命令配方 (${recipesData?.total ?? 0})`,
+              icon: <Terminal className="h-3.5 w-3.5" />,
+            },
+          ]}
+        />
       </div>
 
       {loading ? (

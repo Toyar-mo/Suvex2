@@ -35,7 +35,7 @@ import { api, ApiClientError } from '@/lib/api'
 import { useToast } from '@/lib/toast'
 import { formatDuration, formatRelativeTime, SCAN_STATUS_META } from '@/lib/format'
 import type { ActivityEventOut, AgentOut, ScanOut } from '@/types/api'
-import { Badge, Button, EmptyState, Select } from '@/components/ui/primitives'
+import { Badge, Button, EmptyState, OptionSwitcher, Select } from '@/components/ui/primitives'
 import { MeshAuroraShader } from '@/components/ui/ShaderCanvas'
 import { TactileAppIcon } from '@/components/ui/AppIcons'
 import { cn } from '@/lib/cn'
@@ -755,34 +755,16 @@ export function ActivityPage() {
 
         <div className="flex shrink-0 items-center gap-2">
           {/* Stream vs Swimlanes Toggle */}
-          <div className="flex rounded-lg border border-line bg-subtle p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => setViewMode('stream')}
-              className={cn(
-                'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 font-medium transition-colors',
-                viewMode === 'stream'
-                  ? 'bg-surface text-ink shadow-editorial'
-                  : 'text-ink-muted hover:text-ink',
-              )}
-            >
-              <List className="h-3 w-3" />
-              事件流
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('lanes')}
-              className={cn(
-                'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 font-medium transition-colors',
-                viewMode === 'lanes'
-                  ? 'bg-surface text-ink shadow-editorial'
-                  : 'text-ink-muted hover:text-ink',
-              )}
-            >
-              <Columns3 className="h-3 w-3" />
-              阶段泳道
-            </button>
-          </div>
+          <OptionSwitcher
+            ariaLabel="活动视图"
+            size="sm"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: 'stream', label: '事件流', icon: <List className="h-3 w-3" /> },
+              { value: 'lanes', label: '阶段泳道', icon: <Columns3 className="h-3 w-3" /> },
+            ]}
+          />
 
           {viewMode === 'stream' && (
             <Button

@@ -43,6 +43,7 @@ import {
   Drawer,
   EmptyState,
   Input,
+  OptionSwitcher,
   PageHeader,
   Skeleton,
 } from '@/components/ui/primitives'
@@ -460,30 +461,16 @@ export function FindingsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border border-line bg-subtle p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={cn(
-                'inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium',
-                viewMode === 'list' ? 'bg-surface text-ink shadow-editorial' : 'text-ink-muted',
-              )}
-            >
-              <List className="h-3.5 w-3.5" />
-              列表
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('groups')}
-              className={cn(
-                'inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium',
-                viewMode === 'groups' ? 'bg-surface text-ink shadow-editorial' : 'text-ink-muted',
-              )}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              分组 ({groups.length})
-            </button>
-          </div>
+          <OptionSwitcher
+            ariaLabel="漏洞视图切换"
+            size="sm"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: 'list', label: '列表', icon: <List className="h-3.5 w-3.5" /> },
+              { value: 'groups', label: `分组 (${groups.length})`, icon: <Layers className="h-3.5 w-3.5" /> },
+            ]}
+          />
 
           <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-muted" />
@@ -697,21 +684,18 @@ export function FindingsPage() {
                     <div className="text-xs font-semibold text-ink">
                       临时虚拟补丁草案 · {virtualPatch.patternClass} ({virtualPatch.targetPath})
                     </div>
-                    <div className="flex items-center gap-1">
-                      {(['nginx', 'modsecurity', 'sigma'] as const).map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setVirtualPatchTab(t)}
-                          className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                            virtualPatchTab === t
-                              ? 'bg-ink text-canvas'
-                              : 'border border-line bg-surface text-ink-secondary'
-                          }`}
-                        >
-                          {t === 'nginx' ? 'Nginx' : t === 'modsecurity' ? 'ModSecurity' : 'Sigma'}
-                        </button>
-                      ))}
+                    <div className="flex items-center gap-1.5">
+                      <OptionSwitcher
+                        ariaLabel="虚拟补丁格式"
+                        size="sm"
+                        value={virtualPatchTab}
+                        onChange={setVirtualPatchTab}
+                        options={[
+                          { value: 'nginx', label: 'Nginx' },
+                          { value: 'modsecurity', label: 'ModSecurity' },
+                          { value: 'sigma', label: 'Sigma' },
+                        ]}
+                      />
                       <Button
                         size="sm"
                         variant="ghost"

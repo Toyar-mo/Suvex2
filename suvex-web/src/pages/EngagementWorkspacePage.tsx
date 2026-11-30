@@ -32,7 +32,16 @@ import type {
   ProofVerifyOut,
   ScanOut,
 } from '@/types/api'
-import { Badge, Button, Card, Input, PageHeader, Select, Textarea } from '@/components/ui/primitives'
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  OptionSwitcher,
+  PageHeader,
+  Select,
+  Textarea,
+} from '@/components/ui/primitives'
 
 const AUTONOMY_OPTIONS: Array<{
   id: AutonomyLevel
@@ -352,57 +361,39 @@ export function EngagementWorkspacePage() {
                 </Link>
               )}
             </div>
-            <div className="grid h-9 grid-cols-3 gap-1 rounded-lg border border-line bg-subtle p-1">
-              {AUTONOMY_OPTIONS.map((opt) => {
-                const selected = currentAutonomy === opt.id
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={updatingAutonomy || !activeSession}
-                    onClick={() => void handleAutonomyChange(opt.id)}
-                    title={opt.hint}
-                    className={cn(
-                      'flex items-center justify-center whitespace-nowrap rounded-md px-2 text-xs font-medium transition-all disabled:opacity-50',
-                      selected
-                        ? 'bg-surface text-accent-ink shadow-editorial ring-1 ring-accent/30'
-                        : 'text-ink-secondary hover:text-ink',
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                )
-              })}
-            </div>
+            <OptionSwitcher
+              ariaLabel="自治级别"
+              value={currentAutonomy}
+              onChange={(level) => void handleAutonomyChange(level)}
+              disabled={updatingAutonomy || !activeSession}
+              fullWidth
+              tone="ink"
+              options={AUTONOMY_OPTIONS.map((opt) => ({
+                value: opt.id,
+                label: opt.label,
+                title: opt.hint,
+              }))}
+            />
           </div>
         </div>
       </Card>
 
       {/* Engagement Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-line pb-2">
-        {(
-          [
+      <div className="overflow-x-auto pb-1">
+        <OptionSwitcher
+          mode="tabs"
+          ariaLabel="战役工作台模块"
+          tone="accent"
+          value={tab}
+          onChange={setTab}
+          options={[
             { value: 'steer', label: '实时纠偏' },
             { value: 'dag', label: `并行 DAG (${missionGraph?.intents.length ?? 0})` },
             { value: 'findings', label: `一键复测 (${findings.length})` },
             { value: 'sandbox', label: '沙箱与 OOB' },
             { value: 'intel', label: '经验 · PR · ROI' },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.value}
-            type="button"
-            onClick={() => setTab(item.value)}
-            className={cn(
-              'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-              tab === item.value
-                ? 'bg-accent text-white shadow-editorial'
-                : 'bg-subtle text-ink-secondary hover:bg-wash hover:text-ink',
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
+          ]}
+        />
       </div>
 
       {tab === 'steer' && (

@@ -1,10 +1,13 @@
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type InputHTMLAttributes,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react'
@@ -599,4 +602,138 @@ export function Modal({
 /* Loading Skeleton */
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn('animate-pulse rounded-md bg-wash/80', className)} />
+}
+
+/* Smooth Option Switcher (adapted from smooth-option-switcher with Editorial Studio tokens) */
+export interface OptionSwitcherItem<T extends string = string> {
+  value: T
+  label: string
+  icon?: ReactNode
+  title?: string
+  disabled?: boolean
+}
+
+export interface OptionSwitcherProps<T extends string = string> {
+  value: T
+  onChange: (value: T) => void
+  options: ReadonlyArray<OptionSwitcherItem<T>>
+  ariaLabel?: string
+  mode?: 'radio' | 'tabs'
+  tone?: 'ink' | 'accent'
+  size?: 'sm' | 'md'
+  fullWidth?: boolean
+  disabled?: boolean
+  className?: string
+}
+
+export function OptionSwitcher<T extends string = string>({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+  mode = 'radio',
+  tone = 'ink',
+  size = 'md',
+  fullWidth = false,
+  disabled = false,
+  className,
+}: OptionSwitcherProps<T>) {
+  const groupId = useId()
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const activeIdx = Math.max(
+    0,
+    options.findIndex((opt) => opt.value === value),
+  )
+  const trackStyle = {
+    '--sos-count': Math.max(1, options.length),
+    '--sos-index': activeIdx,
+  } as CSSProperties
+
+  const sizeClass = size === 'sm' ? 'h-8 text-xs' : 'h-9 text-xs'
+  const optionPadClass = size === 'sm' ? 'px-3' : 'px-3.5'
+
+  const handleTabKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (options.length <= 1) return
+    let nextIdx = -1
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % options.length
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + options.length) % options.length
+    else if (e.key === 'Home') nextIdx = 0
+    else if (e.key === 'End') nextIdx = options.length - 1
+    if (nextIdx >= 0 && !options[nextIdx]?.disabled) {
+      e.preventDefault()
+      onChange(options[nextIdx].value)
+      tabRefs.current[nextIdx]?.focus()
+    }
+  }
+
+  return (
+    <div
+      role={mode === 'tabs' ? 'tablist' : 'radiogroup'}
+      aria-label={ariaLabel}
+      data-tone={tone}
+      data-full-width={fullWidth ? 'true' : 'false'}
+      data-disabled={disabled ? 'true' : 'false'}
+      style={trackStyle}
+      className={cn('sos-track', sizeClass, className)}
+    >
+      <div className="sos-rail" aria-hidden="true">
+        <div className="sos-indicator" />
+      </div>
+
+      {options.map((opt, idx) => {
+        const selected = opt.value === value
+        const optDisabled = disabled || Boolean(opt.disabled)
+        const inputId = `${groupId}-${idx}`
+
+        if (mode === 'tabs') {
+          return (
+            <div key={opt.value} className="sos-cell">
+              <button
+                ref={(el) => {
+                  tabRefs.current[idx] = el
+                }}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                disabled={optDisabled}
+                title={opt.title}
+                data-selected={selected ? 'true' : 'false'}
+                onClick={() => !optDisabled && onChange(opt.value)}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                className={cn('sos-option', optionPadClass)}
+              >
+                {opt.icon && <span className="shrink-0">{opt.icon}</span>}
+                <span className="truncate">{opt.label}</span>
+              </button>
+            </div>
+          )
+        }
+
+        return (
+          <div key={opt.value} className="sos-cell">
+            <input
+              id={inputId}
+              type="radio"
+              name={groupId}
+              value={opt.value}
+              checked={selected}
+              disabled={optDisabled}
+              onChange={() => !optDisabled && onChange(opt.value)}
+              className="sos-input"
+            />
+            <label
+              htmlFor={inputId}
+              title={opt.title}
+              data-selected={selected ? 'true' : 'false'}
+              className={cn('sos-option', optionPadClass)}
+            >
+              {opt.icon && <span className="shrink-0">{opt.icon}</span>}
+              <span className="truncate">{opt.label}</span>
+            </label>
+          </div>
+        )
+      })}
+    </div>
+  )
 }

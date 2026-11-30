@@ -30,11 +30,11 @@ import {
   EmptyState,
   Input,
   Modal,
+  OptionSwitcher,
   PageHeader,
   Skeleton,
   Textarea,
 } from '@/components/ui/primitives'
-import { cn } from '@/lib/cn'
 
 function SurfaceTopologyGraph({ surface }: { surface: SurfaceMapOut }) {
   const seenKeys = new Set<string>()
@@ -333,27 +333,17 @@ export function AssetsPage() {
 
       {/* Filter Bar */}
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { id: 'all' as const, label: '全部资产' },
-            { id: 'high' as const, label: '含未处置高危' },
-            { id: 'unverified' as const, label: '从未完成检测' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilterMode(tab.id)}
-              className={cn(
-                'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-                filterMode === tab.id
-                  ? 'bg-ink text-canvas'
-                  : 'border border-line bg-surface text-ink-secondary hover:bg-subtle',
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <OptionSwitcher
+          ariaLabel="资产筛选"
+          size="sm"
+          value={filterMode}
+          onChange={setFilterMode}
+          options={[
+            { value: 'all', label: '全部资产' },
+            { value: 'high', label: '含未处置高危' },
+            { value: 'unverified', label: '从未完成检测' },
+          ]}
+        />
 
         <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-muted" />
@@ -445,46 +435,32 @@ export function AssetsPage() {
         subtitle={selectedAsset?.target}
         widthClass="max-w-2xl"
       >
-        <div className="mb-5 flex gap-1.5 border-b border-line pb-3">
-          <button
-            type="button"
-            onClick={() => setDrawerTab('coverage')}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium',
-              drawerTab === 'coverage'
-                ? 'bg-ink text-canvas'
-                : 'border border-line bg-surface text-ink-secondary',
-            )}
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            覆盖度审计
-          </button>
-          <button
-            type="button"
-            onClick={() => setDrawerTab('surface')}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium',
-              drawerTab === 'surface'
-                ? 'bg-ink text-canvas'
-                : 'border border-line bg-surface text-ink-secondary',
-            )}
-          >
-            <Network className="h-3.5 w-3.5" />
-            攻击面拓扑 ({surface?.nodes.length ?? 0})
-          </button>
-          <button
-            type="button"
-            onClick={() => setDrawerTab('attackGraph')}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium',
-              drawerTab === 'attackGraph'
-                ? 'bg-ink text-canvas'
-                : 'border border-line bg-surface text-ink-secondary',
-            )}
-          >
-            <ShieldAlert className="h-3.5 w-3.5" />
-            攻击链与咽喉点 ({attackGraph?.chokePoints.length ?? 0})
-          </button>
+        <div className="mb-5 pb-1">
+          <OptionSwitcher
+            mode="tabs"
+            ariaLabel="资产详情视图"
+            size="sm"
+            fullWidth
+            value={drawerTab}
+            onChange={setDrawerTab}
+            options={[
+              {
+                value: 'coverage',
+                label: '覆盖度审计',
+                icon: <CheckCircle2 className="h-3.5 w-3.5" />,
+              },
+              {
+                value: 'surface',
+                label: `攻击面拓扑 (${surface?.nodes.length ?? 0})`,
+                icon: <Network className="h-3.5 w-3.5" />,
+              },
+              {
+                value: 'attackGraph',
+                label: `攻击链与咽喉点 (${attackGraph?.chokePoints.length ?? 0})`,
+                icon: <ShieldAlert className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
         </div>
 
         {loadingCov ? (
