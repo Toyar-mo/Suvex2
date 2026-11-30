@@ -49,6 +49,7 @@ class AttackPlaybook(Base):
     success_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     source_finding_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     sanitized: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    embedding_json: Mapped[list[float] | None] = mapped_column(JsonColumn, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(
         UtcDateTime, nullable=False, default=now_utc, onupdate=now_utc

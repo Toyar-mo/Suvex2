@@ -178,6 +178,10 @@ class ApiError(Exception):
         )
 
     @classmethod
+    def forbidden(cls, message: str = "当前凭据权限不足。") -> ApiError:
+        return cls(403, ErrorCode.INSUFFICIENT_SCOPE, message)
+
+    @classmethod
     def target_not_authorized(cls, message: str = "该目标尚未确认授权，无法发起扫描。") -> ApiError:
         return cls(403, ErrorCode.TARGET_NOT_AUTHORIZED, message)
 

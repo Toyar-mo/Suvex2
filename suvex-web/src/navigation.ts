@@ -13,7 +13,6 @@ import {
   KeyRound,
   Layers,
   MessagesSquare,
-  Network,
   Radar,
   ScanSearch,
   ScrollText,
@@ -106,15 +105,6 @@ export const NAV_ITEMS: NavItem[] = [
     blurb: '基于 SSE 的毫秒级智能体推理与工具执行实时遥测流。',
     fillsViewport: true,
   },
-  {
-    id: 'intranet',
-    path: '/intranet',
-    group: 'run',
-    label: '内网会话',
-    shortLabel: '内网',
-    icon: Network,
-    blurb: '人工登记的内网立足点台账（Webshell / 反弹 / SSH），仅登记不自动连接。',
-  },
 
   /* 资产与产出 */
   {
@@ -168,12 +158,12 @@ export const NAV_ITEMS: NavItem[] = [
   /* 自动化与专项 */
   {
     id: 'ctf',
-    path: '/ctf',
+    path: '/arena',
     group: 'automation',
     label: '专项竞技场',
-    shortLabel: 'CTF',
+    shortLabel: '竞技',
     icon: Flag,
-    blurb: '赛事同步、题板调度、多模型赛跑自动解题、Flag 校验与题解交付。',
+    blurb: '统一 CTF 夺旗与应急取证竞技场。',
     tier: 'primary',
   },
   {

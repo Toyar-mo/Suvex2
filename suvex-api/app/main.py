@@ -62,6 +62,7 @@ from app.mcp_server.router import router as mcp_server_router
 from app.members.router import router as members_router
 from app.overview.router import router as overview_router
 from app.playbooks.router import router as playbooks_router
+from app.projects.router import router as projects_router
 from app.providers.router import router as providers_router
 from app.purple.router import router as purple_router
 from app.reports.router import router as reports_router
@@ -589,6 +590,7 @@ def create_app() -> FastAPI:
         attack_graph_router,
         playbooks_router,
         mcp_server_router,
+        projects_router,
     ):
         app.include_router(router, prefix=settings.api_prefix)
 

@@ -263,9 +263,45 @@ async def tool_cross_auth_matrix(ctx: Any, args: dict[str, Any]) -> str:
     )
 
 
+def record_auth_session(
+    db: Session,
+    *,
+    target: str,
+    username: str,
+    auth_material: str,
+    kind: str = "ticket",
+    source: str = "browser_recorder",
+    notes: str = "",
+) -> dict[str, Any]:
+    """Wave 2：将 Browser 录登录或接口换取的 Cookie/Bearer 加密落入 `credentials` 凭据库（永不回显明文）。"""
+    from app.credentials import service as cred_service
+
+    clean_secret = (auth_material or "").strip()
+    if not clean_secret:
+        raise ValueError("auth_material 不能为空")
+    row = cred_service.create(
+        db,
+        kind=kind if kind in ("password", "hash", "ticket", "key") else "ticket",
+        username=(username or "recorded-user").strip()[:200],
+        target=target.strip()[:512],
+        secret=clean_secret,
+        source=source[:120],
+        notes=notes[:500],
+    )
+    return {
+        "credentialId": row.id,
+        "target": row.target,
+        "username": row.username,
+        "kind": row.kind,
+        "source": row.source,
+        "storedEncrypted": True,
+    }
+
+
 __all__ = [
     "PersonaAuth",
     "analyze_matrix",
     "load_personas_for_target",
+    "record_auth_session",
     "tool_cross_auth_matrix",
 ]

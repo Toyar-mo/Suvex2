@@ -2908,14 +2908,36 @@ class LlmGateway:
         #   对话页之外（解题侧/适配器）拿到的 `text` 必须保持接入点原样，
         #   否则 `extract_json` 会被拼进去的 ACTION 打断。
         native_calls = tool_calls_from_message(self.anthropic, parsed)
-        # ★ v0.36：顺手把 token 用量解出来带上。**不在这里落库** ——
-        #   本函数按设计不碰 DB（见 `solve_in_sandbox` 的说明），
-        #   由解题循环收进 `SolveOutcome`，收尾时统一写。
+        usage_obj = parse_usage(parsed)
+        try:
+            from app.playbooks.telemetry import emit_llm_trace
+
+            cached_toks = 0
+            if isinstance(parsed, dict):
+                u = parsed.get("usage") if isinstance(parsed.get("usage"), dict) else {}
+                cached_toks = int(
+                    u.get("cache_read_input_tokens")
+                    or (u.get("prompt_tokens_details") or {}).get("cached_tokens")
+                    or 0
+                )
+            emit_llm_trace(
+                run_kind="llm_gateway",
+                run_id=None,
+                provider_name=self.label or ("anthropic" if self.anthropic else "openai"),
+                model_name=self.model,
+                prompt_tokens=int(getattr(usage_obj, "prompt_tokens", 0) or 0),
+                completion_tokens=int(getattr(usage_obj, "completion_tokens", 0) or 0),
+                cached_tokens=cached_toks,
+                latency_ms=int((time.monotonic() - started_at) * 1000) if "started_at" in locals() else 0,
+                status="ok",
+            )
+        except Exception:  # noqa: BLE001
+            pass
         return LlmReply(
             text=text,
             source=source,
             raw=parsed if isinstance(parsed, dict) else {},
-            usage=parse_usage(parsed),
+            usage=usage_obj,
             finish_reason=_finish_reason(parsed),
             tool_calls=tuple(native_calls),
         )

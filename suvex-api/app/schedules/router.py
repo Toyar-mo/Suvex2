@@ -312,3 +312,40 @@ def pr_diff_analyze(
 
     plan["createdTaskId"] = created_task_id
     return plan
+
+
+@router.post("/schedules/webhooks/pr-diff", summary="Wave 4：GitHub / GitLab PR Diff Webhook（HMAC 验签 + PR Comment & SARIF）")
+async def pr_diff_webhook(request: Request) -> dict:
+    """免浏览器 Cookie 登录，严格按 GitHub HMAC-SHA256 或 GitLab Secret Token 验签。"""
+    import json as _json
+
+    from app.schedules import pr_webhook
+
+    raw_body = await request.body()
+    settings = get_settings()
+    gh_sig = request.headers.get("X-Hub-Signature-256", "")
+    gl_tok = request.headers.get("X-Gitlab-Token", "")
+
+    if not settings.github_webhook_secret and not settings.gitlab_webhook_token:
+        raise ApiError.validation("尚未配置 SUPEX_GITHUB_WEBHOOK_SECRET 或 SUPEX_GITLAB_WEBHOOK_TOKEN")
+
+    authed = (
+        pr_webhook.verify_github_signature(raw_body, gh_sig, settings.github_webhook_secret)
+        or pr_webhook.verify_gitlab_token(gl_tok, settings.gitlab_webhook_token)
+    )
+    if not authed:
+        raise ApiError.forbidden("Webhook 签名/令牌校验失败。")
+
+    try:
+        payload = _json.loads(raw_body.decode("utf-8"))
+    except ValueError as exc:
+        raise ApiError.validation("Webhook 请求体必须是合法 JSON") from exc
+
+    diff_text = str(payload.get("diffText") or payload.get("diff") or "")
+    if not diff_text.strip():
+        raise ApiError.validation("Webhook payload 缺少 diffText")
+    return pr_webhook.process_pr_diff_payload(
+        diff_text=diff_text,
+        pr_title=str(payload.get("prTitle") or payload.get("title") or "")[:200],
+        base_url=str(payload.get("baseUrl") or "")[:512],
+    )

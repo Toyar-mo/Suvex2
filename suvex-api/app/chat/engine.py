@@ -3607,8 +3607,23 @@ COPILOT_GATED_TOOLS: frozenset[str] = frozenset(
 )
 
 
-def _must_approve(session: Any, name: str, gate_on: bool) -> bool:
-    """这一条工具调用现在要不要挂起等确认（兼容自治滑块 + 自动放行窗口）。"""
+def _must_approve(
+    session: Any,
+    name: str,
+    gate_on: bool,
+    *,
+    prior_ipi_signals: list[str] | tuple[str, ...] = (),
+    args: dict[str, Any] | None = None,
+) -> bool:
+    """这一条工具调用现在要不要挂起等确认（兼容自治滑块 + 自动放行窗口 + Plan-Drift IPI 熔断）。"""
+    # Plan-Drift 熔断：前序外部输出命中 IPI 特征时，即使在 autonomous 或自动放行窗口内也强制挂起审批。
+    if prior_ipi_signals:
+        from app.core.ipi_guard import plan_drift_escalation_reason
+
+        if plan_drift_escalation_reason(
+            prior_ipi_signals=prior_ipi_signals, tool_name=name, arguments=args
+        ):
+            return True
     auto_ok = _auto_approve_active(session)
     if name in ALWAYS_APPROVAL_TOOLS and not auto_ok:
         return True

@@ -1937,4 +1937,91 @@ def _owner(identity: Identity) -> str:
     return identity.user_id or f"token:{identity.label}"
 
 
+@router.get("/chat/sessions/{session_id}/mitm/flows", summary="Wave 2：查询会话容器内 MITM 截获流量")
+def list_mitm_flows(
+    session_id: str,
+    db: DbSession,
+    identity: Reader,
+    q: str = "",
+    method: str = "",
+    limit: int = 50,
+) -> dict:
+    from app.chat import mitm_proxy, workspace
+
+    session = service.get_session_or_404(
+        db, session_id=session_id, created_by=_owner(identity)
+    )
+    flows_path = workspace.persist_dir(session.id) / ".mitm" / "flows.jsonl"
+    flows = mitm_proxy.load_flows(flows_path, limit=300)
+    matched = mitm_proxy.search_flows(flows, query=q, method=method, limit=limit)
+    return {"sessionId": session.id, "total": len(flows), "items": matched}
+
+
+@router.post("/chat/sessions/{session_id}/mitm/ingest", summary="Wave 2：将 MITM 截获流量自动导入主动攻击图谱")
+def ingest_mitm_flows(
+    session_id: str,
+    payload: dict,
+    db: DbSession,
+    identity: Reader,
+) -> dict:
+    from app.chat import mitm_proxy, workspace
+
+    session = service.get_session_or_404(
+        db, session_id=session_id, created_by=_owner(identity)
+    )
+    target = str(payload.get("target") or "").strip()
+    if not target:
+        raise ApiError.validation("缺少 target 字段", {"target": "请输入目标资产标识"})
+    flows = payload.get("flows")
+    if not isinstance(flows, list):
+        flows_path = workspace.persist_dir(session.id) / ".mitm" / "flows.jsonl"
+        flows = mitm_proxy.load_flows(flows_path, limit=300)
+    counts = mitm_proxy.ingest_flows_to_attack_graph(db, target=target, flows=flows)
+    return {"sessionId": session.id, "target": target, **counts}
+
+
+@router.post("/chat/sessions/{session_id}/pty", summary="Wave 2：交互式容器 PTY 控制（open / send / read / close）")
+async def session_pty_action(
+    session_id: str,
+    payload: dict,
+    db: DbSession,
+    identity: Reader,
+) -> dict:
+    from types import SimpleNamespace
+
+    from app.chat import pty_manager, scope as chat_scope
+    from app.core.security import scope_allows
+
+    if not scope_allows(identity.scopes, "scan"):
+        raise ApiError.forbidden("调用交互式 PTY 终端需要 scan 权限。")
+    session = service.get_session_or_404(
+        db, session_id=session_id, created_by=_owner(identity)
+    )
+    action = str(payload.get("action") or "read").strip().lower()
+    pty_name = str(payload.get("name") or "main").strip()
+    ctx = SimpleNamespace(db=db, session=session, identity=identity)
+    if action == "open":
+        cmd = str(payload.get("command") or "bash")
+        blocked = chat_scope.reject_reason(ctx, text=cmd, tool="pty_open")
+        if blocked:
+            raise ApiError.validation(blocked)
+        out = await pty_manager.tool_pty_open(ctx, {"name": pty_name, "command": cmd})
+    elif action == "send":
+        text_in = str(payload.get("input") or "")
+        blocked = chat_scope.reject_reason(ctx, text=text_in, tool="pty_send")
+        if blocked:
+            raise ApiError.validation(blocked)
+        out = await pty_manager.tool_pty_send(
+            ctx,
+            {"name": pty_name, "input": text_in, "enter": bool(payload.get("enter", True))},
+        )
+    elif action == "close":
+        out = await pty_manager.tool_pty_close(ctx, {"name": pty_name})
+    else:
+        out = await pty_manager.tool_pty_read(
+            ctx, {"name": pty_name, "lines": int(payload.get("lines") or 80)}
+        )
+    return {"sessionId": session.id, "action": action, "name": pty_name, "output": out}
+
+
 __all__ = ["router"]

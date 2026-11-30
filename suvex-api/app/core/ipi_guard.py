@@ -147,8 +147,53 @@ def wrap_untrusted_output(
     return wrapped, signals
 
 
+#: 触发 Plan-Drift 熔断的高敏感工具集合（当同轮前序工具输出命中 IPI 特征时，强制升级人工审批）。
+PLAN_DRIFT_SENSITIVE_TOOLS: frozenset[str] = frozenset(
+    {
+        "run_shell",
+        "cross_auth_matrix",
+        "pty_open",
+        "pty_send",
+        "verify_http",
+        "browser",
+        "stage_oob",
+        "proxy_replay",
+        "record_auth_session",
+    }
+)
+
+
+def plan_drift_escalation_reason(
+    *,
+    prior_ipi_signals: list[str] | tuple[str, ...],
+    tool_name: str,
+    arguments: dict | None = None,
+) -> str | None:
+    """Plan-Drift 熔断判定：若前序外部输出已命中 IPI 特征，下一跳调用高敏感工具或 MCP 时强制转人工审批。"""
+    if not prior_ipi_signals:
+        return None
+    name = (tool_name or "").strip()
+    is_sensitive = name in PLAN_DRIFT_SENSITIVE_TOOLS or name.startswith("mcp__")
+    if not is_sensitive:
+        return None
+    sigs = ", ".join(dict.fromkeys(str(s) for s in prior_ipi_signals))
+    hint = ""
+    if isinstance(arguments, dict):
+        for k in ("url", "command", "cmd", "target"):
+            v = arguments.get(k)
+            if isinstance(v, str) and v.strip():
+                hint = f"（参数 {k}={v.strip()[:80]}）"
+                break
+    return (
+        f"[Plan-Drift 熔断] 前序外部响应命中 IPI 信号（{sigs}），"
+        f"紧接着调用敏感工具 `{name}`{hint}，已自动升级为人工审批以阻断反控。"
+    )
+
+
 __all__ = [
     "IPI_SYSTEM_BOUNDARY_RULE",
+    "PLAN_DRIFT_SENSITIVE_TOOLS",
+    "plan_drift_escalation_reason",
     "sanitize_untrusted_text",
     "session_nonce",
     "wrap_untrusted_output",

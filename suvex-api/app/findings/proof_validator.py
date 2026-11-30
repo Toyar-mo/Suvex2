@@ -29,7 +29,13 @@ from app.findings.models import Finding
 from app.scans import validators
 from app.stage import service as stage_service
 
-SUPPORTED_PROOF_KINDS = ("http_replay", "cross_identity_diff", "oob_callback")
+SUPPORTED_PROOF_KINDS = (
+    "http_replay",
+    "cross_identity_diff",
+    "oob_callback",
+    "browser_dom_assert",
+    "sandbox_script",
+)
 
 
 @dataclass(frozen=True)
@@ -135,7 +141,99 @@ def validate_proof_bundle_shape(bundle: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(trigger, dict):
                 raise ApiError.validation("oob_callback.trigger 必须是对象")
             _spec_from_dict(trigger)
+    elif kind == "browser_dom_assert":
+        url = str(bundle.get("url") or "").strip()
+        if not url:
+            raise ApiError.validation("browser_dom_assert 需要 url")
+    elif kind == "sandbox_script":
+        script = str(bundle.get("script") or "").strip()
+        if not script:
+            raise ApiError.validation("sandbox_script 需要 script")
+        interp = str(bundle.get("interpreter") or "python3").strip().lower()
+        if interp not in ("python3", "bash", "sh"):
+            raise ApiError.validation("sandbox_script.interpreter 仅支持 python3 / bash / sh")
     return {**bundle, "kind": kind}
+
+
+def _default_browser_dom_runner(
+    *,
+    url: str,
+    assert_expr: str,
+    expect_text: str,
+    timeout_s: int = 20,
+) -> tuple[bool, str]:
+    """在隔离沙箱无头浏览器中打开目标 URL 并断言无害 DOM Canary（0 LLM Token）。"""
+    import json as _json
+    import subprocess
+
+    script = (
+        "import json, sys; "
+        "from playwright.sync_api import sync_playwright; "
+        f"url={url!r}; expr={assert_expr!r}; exp_txt={expect_text!r}; "
+        "with sync_playwright() as p: "
+        "  b=p.chromium.launch(headless=True, args=['--no-sandbox']); "
+        "  page=b.new_page(); page.goto(url, wait_until='domcontentloaded', timeout=15000); "
+        "  val=bool(page.evaluate(expr)) if expr else False; "
+        "  body=page.content()[:4000]; "
+        "  ok=val or (bool(exp_txt) and exp_txt in body); "
+        "  print(json.dumps({'ok': ok, 'expr': val, 'title': page.title()[:120]})); "
+        "  b.close()"
+    )
+    try:
+        proc = subprocess.run(
+            [
+                "docker", "run", "--rm", "--network", "suvex-pentest",
+                "--memory", "512m", "--cpus", "1",
+                "suvex-sandbox:latest", "python3", "-c", script,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=max(5, min(timeout_s, 30)),
+            check=False,
+        )
+        out = (proc.stdout or "").strip().splitlines()
+        if proc.returncode == 0 and out:
+            data = _json.loads(out[-1])
+            return bool(data.get("ok")), f"dom_assert={data}"
+        return False, f"browser exit={proc.returncode}: {(proc.stderr or proc.stdout)[:400]}"
+    except Exception as exc:  # noqa: BLE001
+        return False, f"browser_dom_assert 不可用或执行失败: {type(exc).__name__}: {exc}"
+
+
+def _default_sandbox_script_runner(
+    *,
+    script: str,
+    interpreter: str,
+    expect_exit_code: int,
+    markers: tuple[str, ...],
+    network: str = "none",
+    timeout_s: int = 20,
+) -> tuple[bool, str]:
+    """在一次性隔离容器内运行确定性校验脚本并断言退出码与输出标记（0 LLM Token）。"""
+    import subprocess
+
+    net_arg = "suvex-pentest" if network == "pentest" else "none"
+    cmd = [
+        "docker", "run", "--rm", "--read-only",
+        "--network", net_arg,
+        "--memory", "256m", "--cpus", "0.5",
+        "suvex-sandbox:latest", interpreter, "-c", script,
+    ]
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=max(5, min(timeout_s, 30)),
+            check=False,
+        )
+        combined = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+        code_ok = proc.returncode == expect_exit_code
+        markers_ok = all(m in combined for m in markers) if markers else True
+        passed = code_ok and markers_ok
+        return passed, f"exit={proc.returncode} (expect {expect_exit_code}); output={combined[:600]}"
+    except Exception as exc:  # noqa: BLE001
+        return False, f"sandbox_script 执行失败: {type(exc).__name__}: {exc}"
 
 
 def run_proof_bundle(
@@ -144,6 +242,8 @@ def run_proof_bundle(
     *,
     override_bundle: dict[str, Any] | None = None,
     client_factory: Any = None,
+    browser_runner: Any = None,
+    script_runner: Any = None,
 ) -> ProofVerifyOutcome:
     """对单条漏洞执行确定性 1-Click Verify（0 LLM Token）。"""
     from app.findings import service as findings_service
@@ -192,6 +292,46 @@ def run_proof_bundle(
             outcome.confidence,
             outcome.summary,
             outcome.evidence,
+        )
+    elif kind == "browser_dom_assert":
+        url = str(bundle["url"]).strip()
+        _check_scope_if_enabled(db, [url])
+        assert_expr = str(bundle.get("assertExpr") or "Boolean(window.__suvex_canary)")
+        expect_text = str(bundle.get("expectText") or "")
+        runner = browser_runner or _default_browser_dom_runner
+        passed, evidence = runner(
+            url=url,
+            assert_expr=assert_expr,
+            expect_text=expect_text,
+            timeout_s=int(bundle.get("timeoutSeconds") or 20),
+        )
+        confidence = "high" if passed else "low"
+        summary = (
+            f"DOM Canary 断言通过（{assert_expr[:60]}）"
+            if passed
+            else f"DOM Canary 断言未通过：{evidence[:160]}"
+        )
+    elif kind == "sandbox_script":
+        script = str(bundle["script"])
+        interp = str(bundle.get("interpreter") or "python3").strip().lower()
+        expect_exit = int(bundle.get("expectExitCode", 0))
+        net = str(bundle.get("network") or "none")
+        if bundle.get("targetUrl"):
+            _check_scope_if_enabled(db, [str(bundle["targetUrl"])])
+        runner = script_runner or _default_sandbox_script_runner
+        passed, evidence = runner(
+            script=script,
+            interpreter=interp,
+            expect_exit_code=expect_exit,
+            markers=markers,
+            network=net,
+            timeout_s=int(bundle.get("timeoutSeconds") or 20),
+        )
+        confidence = "high" if passed else "low"
+        summary = (
+            f"隔离脚本复现通过（{interp}, exit={expect_exit}）"
+            if passed
+            else f"隔离脚本复现未通过：{evidence[:160]}"
         )
     else:
         # oob_callback
@@ -265,3 +405,10 @@ def run_proof_bundle(
         duration_ms=duration_ms,
         llm_tokens_used=0,
     )
+
+
+def verify_proof_bundle(
+    db: Session, finding: Finding, bundle: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """便捷字典返回封装（供 MCP Server 与外部调用方复用）。"""
+    return run_proof_bundle(db, finding, override_bundle=bundle).to_dict()

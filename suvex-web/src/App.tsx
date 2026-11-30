@@ -23,7 +23,7 @@ const ActivityPage = lazy(() =>
 const FindingsPage = lazy(() =>
   import('@/pages/FindingsPage').then((m) => ({ default: m.FindingsPage })),
 )
-const CtfPage = lazy(() => import('@/pages/CtfPage').then((m) => ({ default: m.CtfPage })))
+const ArenaPage = lazy(() => import('@/pages/ArenaPage').then((m) => ({ default: m.ArenaPage })))
 const ModelsPage = lazy(() =>
   import('@/pages/ModelsPage').then((m) => ({ default: m.ModelsPage })),
 )
@@ -40,13 +40,9 @@ const CredentialsPage = lazy(() =>
   import('@/pages/CredentialsPage').then((m) => ({ default: m.CredentialsPage })),
 )
 const FilesPage = lazy(() => import('@/pages/FilesPage').then((m) => ({ default: m.FilesPage })))
-const IntranetPage = lazy(() =>
-  import('@/pages/IntranetPage').then((m) => ({ default: m.IntranetPage })),
-)
 const SchedulesPage = lazy(() =>
   import('@/pages/SchedulesPage').then((m) => ({ default: m.SchedulesPage })),
 )
-const IrPage = lazy(() => import('@/pages/IrPage').then((m) => ({ default: m.IrPage })))
 const ToolsPage = lazy(() => import('@/pages/ToolsPage').then((m) => ({ default: m.ToolsPage })))
 const SkillsPage = lazy(() =>
   import('@/pages/SkillsPage').then((m) => ({ default: m.SkillsPage })),
@@ -112,7 +108,7 @@ export function AppRoutes() {
           <Route path="/scans" element={<ScansPage />} />
           <Route path="/missions" element={<MissionsPage />} />
           <Route path="/activity" element={<ActivityPage />} />
-          <Route path="/intranet" element={<IntranetPage />} />
+          <Route path="/intranet" element={<Navigate to="/engagements" replace />} />
 
           {/* 资产与产出 */}
           <Route path="/findings" element={<FindingsPage />} />
@@ -122,9 +118,10 @@ export function AppRoutes() {
           <Route path="/files" element={<FilesPage />} />
 
           {/* 自动化与专项 */}
-          <Route path="/ctf" element={<CtfPage />} />
-          <Route path="/kernel" element={<Navigate to="/ctf" replace />} />
-          <Route path="/ir" element={<IrPage />} />
+          <Route path="/arena" element={<ArenaPage />} />
+          <Route path="/ctf" element={<ArenaPage initialTab="ctf" />} />
+          <Route path="/kernel" element={<Navigate to="/arena" replace />} />
+          <Route path="/ir" element={<ArenaPage initialTab="ir" />} />
           <Route path="/schedules" element={<SchedulesPage />} />
 
           {/* 能力与治理 */}

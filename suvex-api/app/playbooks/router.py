@@ -108,3 +108,22 @@ def get_model_roi(
 ) -> ModelRoiSummaryOut:
     data = service.model_roi_summary(db, window_days=windowDays)
     return ModelRoiSummaryOut.model_validate(data)
+
+
+@router.post(
+    "/route-model",
+    summary="通用多模型级联与锦标赛路由器（recon/summary 低价，exploit 高 ROI，stuck 双模赛跑）",
+)
+def route_model(
+    payload: dict,
+    _identity: ReadDep,
+    db: DbDep,
+) -> dict:
+    from app.playbooks.model_router import choose_model_route
+
+    return choose_model_route(
+        db,
+        stage=str(payload.get("stage") or "recon"),
+        budget_tier=str(payload.get("budgetTier") or "balanced"),
+        stuck_turns=int(payload.get("stuckTurns") or 0),
+    )

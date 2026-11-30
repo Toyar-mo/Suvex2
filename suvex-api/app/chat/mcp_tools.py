@@ -271,6 +271,70 @@ _MCP_DISCOVERY_CACHE_TTL = _env_float("SUPEX_CHAT_MCP_CACHE_TTL", 60.0)
 _DISCOVERY_CACHE: dict[tuple[Any, ...], tuple[float, McpServerStatus, list[dict[str, Any]]]] = {}
 
 
+class McpSessionPool:
+    """Wave 2：会话级 MCP 长连接复用池（按 `(session_id, server_name)` 复用已握手客户端，带空闲 TTL 清理）。"""
+
+    def __init__(self, *, idle_ttl_s: float = 300.0) -> None:
+        self.idle_ttl_s = idle_ttl_s
+        self._entries: dict[tuple[str, str], tuple[float, Any]] = {}
+        self._lock = asyncio.Lock()
+
+    async def acquire(
+        self,
+        session_id: str,
+        cfg: mcp_mod.McpServerConfig,
+        *,
+        client_factory: Callable[[mcp_mod.McpServerConfig], Any] | None = None,
+    ) -> Any:
+        import time as _time
+
+        key = (session_id, cfg.name)
+        now = _time.monotonic()
+        async with self._lock:
+            existing = self._entries.get(key)
+            if existing is not None:
+                ts, client = existing
+                if (now - ts) < self.idle_ttl_s:
+                    self._entries[key] = (now, client)
+                    return client
+                await self._close_quietly(client)
+                self._entries.pop(key, None)
+            factory = client_factory or mcp_mod.McpClient
+            client = factory(cfg)
+            entered = await client.__aenter__()
+            self._entries[key] = (now, entered)
+            return entered
+
+    async def release_session(self, session_id: str) -> int:
+        closed = 0
+        async with self._lock:
+            keys = [k for k in self._entries if k[0] == session_id]
+            for k in keys:
+                _, client = self._entries.pop(k)
+                await self._close_quietly(client)
+                closed += 1
+        return closed
+
+    async def close_all(self) -> int:
+        closed = 0
+        async with self._lock:
+            for _, client in list(self._entries.values()):
+                await self._close_quietly(client)
+                closed += 1
+            self._entries.clear()
+        return closed
+
+    @staticmethod
+    async def _close_quietly(client: Any) -> None:
+        try:
+            await client.__aexit__(None, None, None)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+mcp_session_pool = McpSessionPool()
+
+
 def clear_discovery_cache() -> None:
     """清空 MCP 发现缓存（变更 MCP 配置或测试时调用）。"""
     _DISCOVERY_CACHE.clear()

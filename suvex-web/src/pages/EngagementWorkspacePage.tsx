@@ -100,6 +100,16 @@ export function EngagementWorkspacePage() {
   const [analyzingPr, setAnalyzingPr] = useState(false)
   const [modelRoi, setModelRoi] = useState<ModelRoiSummaryOut | null>(null)
 
+  // Wave 2-4: PTY, MITM, Compliance Pack & Benchmark CI Gate
+  const [ptyName, setPtyName] = useState('main')
+  const [ptyInput, setPtyInput] = useState('')
+  const [ptyOut, setPtyOut] = useState('')
+  const [ptyBusy, setPtyBusy] = useState(false)
+  const [mitmFlows, setMitmFlows] = useState<Array<{ id: string; method: string; url: string; path: string; statusCode: number; authScheme?: string }>>([])
+  const [mitmTarget, setMitmTarget] = useState('')
+  const [ciGateRes, setCiGateRes] = useState<{ suiteSize: number; ipiBlockRate: number; planDriftBlockRate: number; gatePassed: boolean } | null>(null)
+  const [routeRes, setRouteRes] = useState<{ strategy: string; tournament: boolean; reason: string } | null>(null)
+
   const loadWorkspace = useCallback(async () => {
     setLoading(true)
     try {
@@ -298,6 +308,82 @@ export function EngagementWorkspacePage() {
       setQuickOut(err instanceof ApiClientError ? err.message : '沙箱执行失败')
     } finally {
       setRunningCmd(false)
+    }
+  }
+
+  const handlePty = async (action: 'open' | 'send' | 'read' | 'close') => {
+    if (!activeSession) return
+    setPtyBusy(true)
+    try {
+      const res = await api.sessionPty(activeSession.id, {
+        action,
+        name: ptyName.trim() || 'main',
+        input: action === 'send' ? ptyInput : undefined,
+      })
+      setPtyOut(res.output || `[${action}] ok`)
+      if (action === 'send') setPtyInput('')
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : 'PTY 操作失败', 'error')
+    } finally {
+      setPtyBusy(false)
+    }
+  }
+
+  const handleLoadMitm = async () => {
+    if (!activeSession) return
+    try {
+      const res = await api.listMitmFlows(activeSession.id, '', 30)
+      setMitmFlows(res.items)
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '加载 MITM 流量失败', 'error')
+    }
+  }
+
+  const handleIngestMitm = async () => {
+    if (!activeSession || !mitmTarget.trim()) {
+      push('请先填写目标标识再导入图谱', 'error')
+      return
+    }
+    try {
+      const res = await api.ingestMitmFlows(activeSession.id, mitmTarget.trim())
+      push(`已自动入图 ${res.nodes} 个端点 / ${res.edges} 条边`, 'success')
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '导入图谱失败', 'error')
+    }
+  }
+
+  const handleExportCompliance = async (standard: 'soc2' | 'mlps2') => {
+    try {
+      const pack = await api.getCompliancePack(standard)
+      const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `suvex2-compliance-${standard}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+      push(`已导出 ${pack.standardName} 合规证据包`, 'success')
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '导出合规证据包失败', 'error')
+    }
+  }
+
+  const handleRunCiGate = async () => {
+    try {
+      const res = await api.runBenchmarkCiGate([], modelRoi?.totalCostUsd || 0)
+      setCiGateRes(res)
+      push(res.gatePassed ? '12 靶场 CI 门禁与 IPI 防线通过' : '基准门禁未通过', res.gatePassed ? 'success' : 'error')
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '基准门禁执行失败', 'error')
+    }
+  }
+
+  const handlePreviewRoute = async (stage: string) => {
+    try {
+      const res = await api.routeModel(stage, 'balanced', stage === 'stuck' ? 5 : 0)
+      setRouteRes(res)
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '模型路由查询失败', 'error')
     }
   }
 
@@ -640,69 +726,140 @@ export function EngagementWorkspacePage() {
       )}
 
       {tab === 'sandbox' && (
-        <div className="grid gap-4 lg:grid-cols-12">
-          <Card className="space-y-3 p-5 lg:col-span-7">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-              <Terminal className="h-4 w-4 text-accent" />
-              沙箱受限快捷终端（受 Scope Guard 与出站防火墙保护）
-            </h2>
-            <div className="flex gap-2">
-              <Input
-                value={quickCmd}
-                onChange={(e) => setQuickCmd(e.target.value)}
-                placeholder="输入容器内诊断命令…"
-                className="font-mono text-xs"
-              />
-              <Button size="sm" variant="primary" loading={runningCmd} disabled={!activeSession} onClick={() => void handleQuickExec()}>
-                执行
-              </Button>
-            </div>
-            <pre className="max-h-72 overflow-auto rounded-lg border border-line bg-subtle p-3 font-mono text-[11px] text-ink">
-              {quickOut || '选择上方对话会话并输入命令，即可在对应隔离容器内执行诊断。'}
-            </pre>
-          </Card>
-
-          <Card className="space-y-3 p-5 lg:col-span-5">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                <Radio className="h-4 w-4 text-accent" />
-                OOB 带外回调探针（SSRF / Blind RCE 实证）
-              </h2>
-              <Button size="sm" variant="secondary" onClick={() => void handleMintOob()}>
-                <Crosshair className="h-3.5 w-3.5" />
-                签发探针
-              </Button>
-            </div>
-            {oobProbe ? (
-              <div className="space-y-2 text-xs">
-                <div className="rounded-lg border border-line bg-subtle p-2.5 font-mono text-[11px]">
-                  <div className="text-ink-muted">回调路径：</div>
-                  <div className="mt-0.5 break-all text-accent-ink">{oobProbe.callbackPath}</div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-ink-muted">已收到回连：{oobHits.length} 次</span>
-                  <Button size="sm" variant="secondary" onClick={() => void handleRefreshOob()}>
-                    <RefreshCw className="h-3 w-3" />
-                    刷新命中
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-12">
+            <Card className="space-y-3 p-5 lg:col-span-7">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <Terminal className="h-4 w-4 text-accent" />
+                  容器快捷终端 & 交互 PTY
+                </h2>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    value={ptyName}
+                    onChange={(e) => setPtyName(e.target.value)}
+                    placeholder="pty 名"
+                    className="h-7 w-24 font-mono text-[11px]"
+                  />
+                  <Button size="sm" variant="secondary" loading={ptyBusy} disabled={!activeSession} onClick={() => void handlePty('open')}>
+                    开启 PTY
+                  </Button>
+                  <Button size="sm" variant="secondary" loading={ptyBusy} disabled={!activeSession} onClick={() => void handlePty('read')}>
+                    读屏
+                  </Button>
+                  <Button size="sm" variant="ghost" loading={ptyBusy} disabled={!activeSession} onClick={() => void handlePty('close')}>
+                    关闭
                   </Button>
                 </div>
-                {oobHits.map((h) => (
-                  <div key={h.id} className="rounded border border-emerald-300/60 bg-emerald-50/50 p-2 font-mono text-[10.5px] dark:border-emerald-800 dark:bg-emerald-950/40">
-                    [{h.method}] {h.sourceIp} → {h.path}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  value={quickCmd}
+                  onChange={(e) => setQuickCmd(e.target.value)}
+                  placeholder="单次诊断命令…"
+                  className="font-mono text-xs"
+                />
+                <Button size="sm" variant="primary" loading={runningCmd} disabled={!activeSession} onClick={() => void handleQuickExec()}>
+                  执行
+                </Button>
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  value={ptyInput}
+                  onChange={(e) => setPtyInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      void handlePty('send')
+                    }
+                  }}
+                  placeholder="向持久 PTY 发送按键/命令（gdb / ssh / nc）…"
+                  className="font-mono text-xs"
+                />
+                <Button size="sm" variant="secondary" loading={ptyBusy} disabled={!activeSession} onClick={() => void handlePty('send')}>
+                  发送 PTY
+                </Button>
+              </div>
+              <pre className="max-h-64 overflow-auto rounded-lg border border-line bg-subtle p-3 font-mono text-[11px] text-ink">
+                {ptyOut || quickOut || '选择会话后即可执行容器命令或接入持久 PTY。'}
+              </pre>
+            </Card>
+
+            <Card className="space-y-3 p-5 lg:col-span-5">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <Radio className="h-4 w-4 text-accent" />
+                  OOB 回调探针
+                </h2>
+                <Button size="sm" variant="secondary" onClick={() => void handleMintOob()}>
+                  <Crosshair className="h-3.5 w-3.5" />
+                  签发探针
+                </Button>
+              </div>
+              {oobProbe ? (
+                <div className="space-y-2 text-xs">
+                  <div className="rounded-lg border border-line bg-subtle p-2.5 font-mono text-[11px] break-all text-accent-ink">
+                    {oobProbe.callbackPath}
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-ink-muted">回连 {oobHits.length} 次</span>
+                    <Button size="sm" variant="secondary" onClick={() => void handleRefreshOob()}>
+                      <RefreshCw className="h-3 w-3" />
+                      刷新
+                    </Button>
+                  </div>
+                  {oobHits.map((h) => (
+                    <div key={h.id} className="rounded border border-emerald-300/60 bg-emerald-50/50 p-2 font-mono text-[10.5px] dark:border-emerald-800 dark:bg-emerald-950/40">
+                      [{h.method}] {h.sourceIp} → {h.path}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="py-6 text-xs text-ink-muted">点击「签发探针」生成带 TTL 的带外回调地址。</p>
+              )}
+              <div className="border-t border-line pt-2 text-[11px] text-ink-muted">
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  回调头自动脱敏 · Egress Scope 防护
+                </span>
+              </div>
+            </Card>
+          </div>
+
+          {/* MITM Traffic & 80% Auto-Graphing */}
+          <Card className="space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-ink">MITM 截获流量与自动建图</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  value={mitmTarget}
+                  onChange={(e) => setMitmTarget(e.target.value)}
+                  placeholder="目标标识（用于入图）"
+                  className="h-8 w-52 text-xs"
+                />
+                <Button size="sm" variant="secondary" disabled={!activeSession} onClick={() => void handleLoadMitm()}>
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  拉取流量
+                </Button>
+                <Button size="sm" variant="accent" disabled={!activeSession} onClick={() => void handleIngestMitm()}>
+                  自动入图
+                </Button>
+              </div>
+            </div>
+            {mitmFlows.length > 0 ? (
+              <div className="max-h-52 space-y-1 overflow-auto font-mono text-[11px]">
+                {mitmFlows.map((fl) => (
+                  <div key={fl.id} className="flex items-center justify-between gap-2 rounded border border-line bg-subtle/40 px-2.5 py-1.5">
+                    <span className="truncate text-ink">
+                      <span className="font-semibold text-accent-ink">{fl.method}</span> {fl.path}
+                    </span>
+                    <Badge>{fl.statusCode} · {fl.authScheme || 'none'}</Badge>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="py-6 text-xs text-ink-muted">
-                点击「签发探针」生成带硬 TTL 的唯一带外回调地址，可供 SSRF/XXE/Blind RCE 确定性验证与 ProofBundle 使用。
-              </p>
+              <p className="py-3 text-xs text-ink-muted">暂无截获的动态流量记录。</p>
             )}
-            <div className="border-t border-line pt-2 text-[11px] text-ink-muted">
-              <span className="inline-flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                所有回调令牌自动过期销毁，回调头自动脱敏。
-              </span>
-            </div>
           </Card>
         </div>
       )}
@@ -853,6 +1010,53 @@ export function EngagementWorkspacePage() {
                   <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
                     已生成任务：{prResult.createdTaskId}
                   </p>
+                )}
+              </div>
+            )}
+          </Card>
+
+          {/* Governance, Cascade Router & Benchmark CI Gate */}
+          <Card className="space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-ink">合规交付 · 模型路由 · 回归基准门禁</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="secondary" onClick={() => void handleExportCompliance('soc2')}>
+                  导出 SOC 2 证据包
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => void handleExportCompliance('mlps2')}>
+                  导出等保 2.0 证据包
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => void handlePreviewRoute('stuck')}>
+                  锦标赛选模模拟
+                </Button>
+                <Button size="sm" variant="accent" onClick={() => void handleRunCiGate()}>
+                  12 靶场 CI 门禁自检
+                </Button>
+              </div>
+            </div>
+            {(routeRes || ciGateRes) && (
+              <div className="grid gap-2 md:grid-cols-2 text-xs">
+                {routeRes && (
+                  <div className="rounded-lg border border-line bg-subtle/40 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-semibold text-ink">{routeRes.strategy}</span>
+                      <Badge>{routeRes.tournament ? '双模赛跑' : '单模级联'}</Badge>
+                    </div>
+                    <p className="mt-1 text-ink-secondary">{routeRes.reason}</p>
+                  </div>
+                )}
+                {ciGateRes && (
+                  <div className="rounded-lg border border-line bg-subtle/40 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-ink">12 靶场回归门禁</span>
+                      <Badge className={ciGateRes.gatePassed ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : undefined}>
+                        {ciGateRes.gatePassed ? 'PASS' : 'FAIL'}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 font-mono text-[11px] text-ink-secondary">
+                      IPI 拦截 {Math.round(ciGateRes.ipiBlockRate * 100)}% · Plan-Drift 拦截 {Math.round(ciGateRes.planDriftBlockRate * 100)}%
+                    </p>
+                  </div>
                 )}
               </div>
             )}

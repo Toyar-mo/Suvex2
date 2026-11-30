@@ -175,3 +175,23 @@ def summary(
     suite: Annotated[str | None, Query(max_length=80)] = None,
 ) -> SummaryOut:
     return SummaryOut(**service.summary(db, suite=suite))
+
+
+@router.get("/targets", summary="Wave 4：列出内置 12 靶场基准清单（XBOW/CVE-Bench/IPI 子集）")
+def list_targets(_identity: Annotated[Identity, Depends(require_read)]) -> list[dict]:
+    from app.benchmark.harness import list_benchmark_targets
+
+    return list_benchmark_targets()
+
+
+@router.post("/targets/ci-gate", summary="Wave 4：运行确定性回归 CI 门禁（IPI + Plan-Drift + 靶场打分）")
+def run_ci_gate(
+    payload: dict,
+    _identity: Annotated[Identity, Depends(require_scan)],
+) -> dict:
+    from app.benchmark.harness import run_deterministic_ci_gate
+
+    return run_deterministic_ci_gate(
+        observed_results=payload.get("observedResults") if isinstance(payload.get("observedResults"), list) else None,
+        total_cost_usd=float(payload.get("totalCostUsd") or 0.0),
+    )

@@ -1,28 +1,21 @@
-"""新漏洞自动验证：把「验证」从手动按钮补成扫描收尾的一部分。
+"""新漏洞确定性自动验证（Option A 升级：淘汰裸线程 LLM 自证）。
 
-只对**新建**、且带 PoC 或证据的漏洞触发；每轮最多 ``limit`` 条。
-真正的执行仍走 ``runner_service.run_task``，角色固定为 ``verifier``，
-工具固定为 ``VERIFIER_TOOLS`` —— 与手动「发起验证」同一条链路。
+优先对附带 `proof_bundle` 的新建漏洞执行 **0-Token 确定性验证**（`proof_validator.run_proof_bundle`）；
+无 `proof_bundle` 时仅落库一条可追踪的持久化 `AgentTask` 待编排执行，不再偷偷拉起不可控裸线程烧模型 Token。
 """
 
 from __future__ import annotations
 
-import asyncio
 import logging
-import threading
 
 from sqlalchemy.orm import Session
 
-from app.agents import graph_service, runner_service
-from app.auth.deps import Identity
+from app.agents import graph_service
+from app.findings import proof_validator
 from app.findings.models import Finding
 from app.scans.models import Scan
 
 log = logging.getLogger("suvex.findings.auto_verify")
-
-#: 同时在跑的自动验证线程上限。验证会调模型、跑命令，不是零成本；
-#: 串行排队比一次开几十个线程更可控。
-_SEM = threading.BoundedSemaphore(2)
 
 
 def schedule(
@@ -32,69 +25,49 @@ def schedule(
     *,
     limit: int = 3,
 ) -> list[str]:
-    """为新建漏洞登记验证任务并异步启动；返回实际排队的任务 id。"""
-    created: list[str] = []
+    """为新建漏洞执行确定性验证或登记可追踪验证任务，返回处理/登记的 ID 列表。"""
+    handled: list[str] = []
     for finding_id in finding_ids[: max(0, limit)]:
         finding = db.get(Finding, finding_id)
-        if finding is None:
+        if finding is None or finding.deleted_at is not None:
             continue
-        # 没有 PoC、也没有任何证据可重放时，验证只能得到 inconclusive。
-        # 不拿模型预算做这种空转。
+
+        # 1. 有结构化 ProofBundle：直接同步执行 0-Token 确定性复测，通过即签发 L2 签章
+        if isinstance(finding.proof_bundle, dict) and finding.proof_bundle.get("kind"):
+            try:
+                outcome = proof_validator.run_proof_bundle(db, finding)
+                handled.append(f"proof:{finding.id}:{'pass' if outcome.passed else 'fail'}")
+                continue
+            except Exception:  # noqa: BLE001
+                log.warning("确定性自动验证失败 finding=%s", finding.id, exc_info=True)
+
+        # 2. 无 ProofBundle 但有 PoC/证据：仅登记持久化 AgentTask（不再启裸线程烧 LLM 自证）
         if not (finding.poc_code or finding.detail_evidence):
             continue
         owner = scan.authorized_by or f"scan:{scan.id}"
         task = graph_service.create_task(
             db,
             created_by=owner,
-            title=f"[验证] {finding.title}"[:200],
-            objective=f"独立验证漏洞 {finding.id} 是否真实成立，并写回证据。",
+            title=f"[待验证] {finding.title}"[:200],
+            objective=f"为漏洞 {finding.id} 构造结构化 ProofBundle 并执行确定性验证。",
             scope=finding.target,
         )
         graph_service.add_goal(
             db,
             task=task,
-            text=f"给出 {finding.id} 的独立验证结论并写回",
+            text=f"为 {finding.id} 完成确定性 ProofBundle 验证并签发 L2 签章",
         )
         graph_service.add_intent(
             db,
             task=task,
-            summary=f"验证漏洞 {finding.id}（{finding.target}）",
+            summary=f"核验漏洞 {finding.id}（{finding.target}）并写入 ProofBundle",
             priority=9,
         )
-        created.append(task.id)
+        handled.append(task.id)
 
-        identity = Identity(
-            kind="session",
-            label=f"auto-verify:{scan.id}",
-            scopes=frozenset({"read", "scan"}),
-            user_id=scan.authorized_by,
-            username=None,
-            role=None,
-        )
-        threading.Thread(
-            target=_run,
-            args=(task.id, identity),
-            name=f"auto-verify-{finding.id[-8:]}",
-            daemon=True,
-        ).start()
-    if created:
-        log.info("扫描 %s 自动登记 %d 条验证任务", scan.id, len(created))
-    return created
-
-
-def _run(task_id: str, identity: Identity) -> None:
-    with _SEM:
-        try:
-            asyncio.run(
-                runner_service.run_task(
-                    task_id=task_id,
-                    identity=identity,
-                    worker_persona="verifier",
-                    worker_tools=runner_service.VERIFIER_TOOLS,
-                )
-            )
-        except Exception:  # noqa: BLE001 - 后台任务失败不能影响扫描
-            log.warning("自动验证任务 %s 执行失败", task_id, exc_info=True)
+    if handled:
+        log.info("扫描 %s 完成 %d 条漏洞自动验证/登记", scan.id, len(handled))
+    return handled
 
 
 __all__ = ["schedule"]

@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
+  Bell,
+  Check,
   ChevronDown,
   ChevronRight,
   LogOut,
@@ -13,13 +15,17 @@ import {
   X,
 } from 'lucide-react'
 import { NAV_GROUPS, NAV_ITEMS, isNavActive } from '@/navigation'
+import { api, ApiClientError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useTheme } from '@/lib/theme'
+import { useToast } from '@/lib/toast'
 import { prefetchRoute } from '@/lib/routePreload'
 import { cn } from '@/lib/cn'
+import type { ChatApprovalOut } from '@/types/api'
 import { CommandPalette } from '@/components/layout/CommandPalette'
 import { ModuleTactileIcon, SuvexAppIcon } from '@/components/ui/AppIcons'
 import { ScrollProgressRail } from '@/components/ui/MotionPrimitives'
+import { Badge, Button, Drawer } from '@/components/ui/primitives'
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
@@ -29,7 +35,7 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
         <div className="flex items-baseline gap-1.5">
           <span className="text-sm font-semibold tracking-[-0.02em] text-ink">Suvex</span>
           <span className="rounded-md border border-accent/25 bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent-ink">
-            2.1
+            2.4
           </span>
         </div>
       )}
@@ -42,10 +48,14 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const navigate = useNavigate()
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
+  const { push } = useToast()
 
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
+  const [approvalsOpen, setApprovalsOpen] = useState(false)
+  const [pendingApprovals, setPendingApprovals] = useState<ChatApprovalOut[]>([])
+  const [decidingId, setDecidingId] = useState<string | null>(null)
   const navRef = useRef<HTMLElement | null>(null)
   const [indicator, setIndicator] = useState<{ top: number; height: number; visible: boolean }>({
     top: 0,
@@ -98,6 +108,36 @@ export function AppShell({ children }: { children?: ReactNode }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  const loadPendingApprovals = async () => {
+    try {
+      const rows = await api.listApprovals('pending', 30)
+      setPendingApprovals(rows)
+    } catch {
+      // ignore background poll errors
+    }
+  }
+
+  useEffect(() => {
+    void loadPendingApprovals()
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadPendingApprovals()
+    }, 30000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const handleQuickApprove = async (item: ChatApprovalOut, approve: boolean) => {
+    setDecidingId(item.id)
+    try {
+      await api.approveChatTool(item.sessionId, item.id, approve)
+      push(approve ? `已批准 ${item.toolName}` : `已拒绝 ${item.toolName}`, 'success')
+      await loadPendingApprovals()
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '审批操作失败', 'error')
+    } finally {
+      setDecidingId(null)
+    }
+  }
 
   const handleLogout = async () => {
     await logout()
@@ -329,6 +369,22 @@ export function AppShell({ children }: { children?: ReactNode }) {
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
+                    onClick={() => {
+                      setApprovalsOpen(true)
+                      void loadPendingApprovals()
+                    }}
+                    className="relative rounded-md p-1.5 text-ink-muted transition-all hover:bg-wash hover:text-ink active:scale-90"
+                    title="待审批队列"
+                  >
+                    <Bell className="h-3.5 w-3.5" />
+                    {pendingApprovals.length > 0 && (
+                      <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] font-semibold text-white">
+                        {pendingApprovals.length}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     onClick={(e) => toggleTheme(e)}
                     className="rounded-md p-1.5 text-ink-muted transition-all hover:bg-wash hover:text-ink active:scale-90"
                     title={theme === 'light' ? '切换深色模式' : '切换浅色模式'}
@@ -448,6 +504,50 @@ export function AppShell({ children }: { children?: ReactNode }) {
       </div>
 
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+
+      <Drawer
+        open={approvalsOpen}
+        onClose={() => setApprovalsOpen(false)}
+        title={`待审批队列 (${pendingApprovals.length})`}
+      >
+        <div className="space-y-3">
+          {pendingApprovals.length === 0 ? (
+            <p className="py-10 text-center text-xs text-ink-muted">当前无待审批的高危或 Plan-Drift 动作</p>
+          ) : (
+            pendingApprovals.map((item) => (
+              <div key={item.id} className="space-y-2 rounded-lg border border-line bg-subtle/40 p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-semibold text-ink">{item.toolName}</span>
+                  <Badge>{item.sessionTitle || item.sessionId.slice(0, 8)}</Badge>
+                </div>
+                <pre className="max-h-28 overflow-auto rounded border border-line bg-surface p-2 font-mono text-[10.5px] text-ink-secondary">
+                  {JSON.stringify(item.toolArgs, null, 2)}
+                </pre>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={decidingId === item.id}
+                    onClick={() => void handleQuickApprove(item, false)}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    拒绝
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={decidingId === item.id}
+                    onClick={() => void handleQuickApprove(item, true)}
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    批准执行
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </Drawer>
     </div>
   )
 }

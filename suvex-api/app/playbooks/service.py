@@ -81,16 +81,23 @@ def create_playbook(
     source_finding_id: str | None = None,
 ) -> AttackPlaybook:
     now = now_utc()
+    clean_title = sanitize_playbook_text(title)[:240]
+    clean_signals = sanitize_playbook_text(trigger_signals)[:2000]
+    clean_steps = sanitize_playbook_text(steps_md)[:12000]
+    clean_tech = [
+        sanitize_playbook_text(t)[:60] for t in (tech_stack or []) if str(t).strip()
+    ][:20]
+    from app.playbooks.embeddings import embed_text
+
+    emb = embed_text(f"{clean_title} {domain} {cwe or ''} {' '.join(clean_tech)} {clean_signals} {clean_steps[:800]}")
     row = AttackPlaybook(
         id=new_id("pbk"),
-        title=sanitize_playbook_text(title)[:240],
+        title=clean_title,
         domain=(domain or "web").strip().lower(),
-        tech_stack=[
-            sanitize_playbook_text(t)[:60] for t in (tech_stack or []) if str(t).strip()
-        ][:20],
+        tech_stack=clean_tech,
         cwe=(cwe or "").strip().upper()[:32] or None,
-        trigger_signals=sanitize_playbook_text(trigger_signals)[:2000],
-        steps_md=sanitize_playbook_text(steps_md)[:12000],
+        trigger_signals=clean_signals,
+        steps_md=clean_steps,
         dead_ends_md=sanitize_playbook_text(dead_ends_md)[:4000],
         tools_used=[
             re.sub(r"[^A-Za-z0-9_.-]+", "", str(t))[:60]
@@ -101,6 +108,7 @@ def create_playbook(
         success_rate=1.0 if verified_count > 0 else 0.0,
         source_finding_id=source_finding_id,
         sanitized=True,
+        embedding_json=emb,
         created_at=now,
         updated_at=now,
     )
@@ -209,6 +217,9 @@ def recall_playbooks(
         for tok in toks:
             df[tok] += 1
 
+    from app.playbooks.embeddings import cosine_similarity, embed_text
+
+    q_vec = embed_text(f"{query} {q_domain} {q_cwe} {' '.join(sorted(q_tech))}")
     total_docs = max(1, len(rows))
     scored: list[tuple[float, list[str], AttackPlaybook]] = []
 
@@ -226,6 +237,13 @@ def recall_playbooks(
         if overlap_tech:
             score += 0.25 * min(1.0, len(overlap_tech) / max(1, len(q_tech)))
             reasons.append(f"tech:{','.join(sorted(overlap_tech))}")
+
+        # 向量余弦召回（pgvector / 离线确定性 128 维语义向量）
+        if isinstance(r.embedding_json, list) and r.embedding_json:
+            v_sim = cosine_similarity(q_vec, r.embedding_json)
+            if v_sim > 0.15:
+                score += v_sim * 0.5
+                reasons.append(f"vector:{v_sim:.2f}")
 
         # TF-IDF 余弦相似度
         d_toks = doc_tokens_map[r.id]

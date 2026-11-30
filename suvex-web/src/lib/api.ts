@@ -1144,4 +1144,75 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  /* Wave 1-4: Cascade Model Router, MITM, PTY, Projects RBAC, Compliance Pack & Benchmark CI */
+  routeModel: (stage: string, budgetTier = 'balanced', stuckTurns = 0) =>
+    request<{
+      stage: string
+      strategy: string
+      tournament: boolean
+      reason: string
+      primary: { providerId: string; label: string; model: string } | null
+      challenger: { providerId: string; label: string; model: string } | null
+    }>('/playbooks/route-model', {
+      method: 'POST',
+      body: JSON.stringify({ stage, budgetTier, stuckTurns }),
+    }),
+  listMitmFlows: (sessionId: string, q = '', limit = 50) =>
+    request<{
+      sessionId: string
+      total: number
+      items: Array<{
+        id: string
+        method: string
+        url: string
+        path: string
+        statusCode: number
+        authScheme?: string
+        respBytes?: number
+      }>
+    }>(
+      `/chat/sessions/${encodeURIComponent(sessionId)}/mitm/flows?q=${encodeURIComponent(q)}&limit=${limit}`,
+    ),
+  ingestMitmFlows: (sessionId: string, target: string) =>
+    request<{ sessionId: string; target: string; nodes: number; edges: number }>(
+      `/chat/sessions/${encodeURIComponent(sessionId)}/mitm/ingest`,
+      { method: 'POST', body: JSON.stringify({ target }) },
+    ),
+  sessionPty: (
+    sessionId: string,
+    payload: { action: 'open' | 'send' | 'read' | 'close'; name?: string; command?: string; input?: string; lines?: number },
+  ) =>
+    request<{ sessionId: string; action: string; name: string; output: string }>(
+      `/chat/sessions/${encodeURIComponent(sessionId)}/pty`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+  listProjects: () =>
+    request<Array<{ id: string; slug: string; name: string; description: string }>>('/projects'),
+  createProject: (payload: { name: string; slug?: string; description?: string }) =>
+    request<{ id: string; slug: string; name: string }>('/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getCompliancePack: (standard: 'soc2' | 'mlps2' = 'soc2') =>
+    request<{
+      standard: string
+      standardName: string
+      generatedAt: string
+      bundleSha256: string
+      metrics: Record<string, number>
+      controls: Array<{ controlId: string; title: string; evidenceSource: string }>
+    }>(`/reports/compliance-pack?standard=${standard}`),
+  runBenchmarkCiGate: (observedResults?: Array<Record<string, unknown>>, totalCostUsd = 0) =>
+    request<{
+      suiteSize: number
+      ipiPayloadsTested: number
+      ipiBlockRate: number
+      planDriftBlockRate: number
+      gatePassed: boolean
+      usdPerVerifiedFinding: number | null
+    }>('/benchmark/targets/ci-gate', {
+      method: 'POST',
+      body: JSON.stringify({ observedResults: observedResults || [], totalCostUsd }),
+    }),
 }

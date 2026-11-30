@@ -4,6 +4,33 @@
 
 ---
 
+## [2.4.0] - 2026-11-30
+
+### Added（全套架构创新补齐 & 6 项演进拍板全部按选项 A 落地）
+- **Wave 1 · 确定性内核、5/5 ProofBundle、Plan-Drift 熔断与模型路由**：
+  - **Plan-Drift IPI 熔断器**：在 `app/core/ipi_guard.py` 与 `app/chat/engine.py` 新增敏感工具防漂移规则——当上一轮外部回显命中 IPI 特征时，即使处于 `autonomous` 模式，下跳高危工具也会被确定性拦截并升级为强制人工审批。
+  - **全 5 类 0-Token ProofBundle 实证器**：`app/findings/proof_validator.py` 补齐 `browser_dom_assert` 与 `sandbox_script` 原语（连同 `http_replay`、`cross_identity_diff`、`oob_callback` 达成 5/5 覆盖），全程 0 LLM Token 签发 HMAC `v1:...` 签章。
+  - **选项 A 退役裸线程 LLM 自证**：`app/findings/auto_verify.py` 彻底移除旧版无追踪裸线程自证，优先走确定性 `ProofBundle` 0-Token 验证，无验证包时转入持久化 `AgentTask` 队列。
+  - **自动 `llm_traces` 遥测 + 零重 SDK OTel OTLP/HTTP 导出**：新增 `app/playbooks/telemetry.py` 并接入 `LlmGateway`，按请求自动记录缓存命中与花费，并可选非阻塞推送 OTLP/HTTP JSON Span。
+  - **通用级联 / 锦标赛模型路由器**：新增 `app/playbooks/model_router.py` 与 `POST /playbooks/route-model`（侦察/摘要走经济档、利用走高 ROI/推理档、卡死触发双模型并行 First-Verified-Wins 锦标赛）。
+- **Wave 2 · 沙箱执行面补强（Egress Proxy / MITM / 温池 / MCP 连接池 / Browser 录登录）**：
+  - 新增纯 Python `asyncio` **Egress Proxy**（`app/chat/egress_proxy.py`），实时校验 HTTP/CONNECT SNI/Host 授权边界并阻断 IPv4/IPv6 DNS 重绑定与私网/元数据段。
+  - 新增容器内轻量 **`mitmdump` 流量拦截与 80% 确定性自动建图**（`app/chat/mitm_proxy.py`、`GET /chat/sessions/{id}/mitm/flows`、`POST /chat/sessions/{id}/mitm/ingest`）与交互式 **PTY 路由**（`POST /chat/sessions/{id}/pty`）。
+  - 新增 `SandboxWarmPool`（`app/chat/warm_pool.py`，PG `SKIP LOCKED` 原子认领温池容器）、`McpSessionPool`（按会话复用 MCP 连接句柄）及 `auth_pool.record_auth_session`（Browser 录登录自动加密入凭据库）。
+- **Wave 3 · 多租户项目空间、独立物理资产表、Durable 执行层与向量经验召回（Alembic `w3e4f5a6b7c8`，68 表）**：
+  - 新增 `projects`、`project_memberships`（4 级 RBAC：`viewer < analyst < operator < admin`）、独立物理 **`assets`** 表（打破 500 条动态聚合上限）与 Durable **`execution_runs`**（PG `SKIP LOCKED` 认领与崩溃租约自愈），挂载 `app/projects/` 模块。
+  - 新增 `app/playbooks/embeddings.py` 与 `attack_playbooks.embedding_json`（支持远端 Embedding API 或 128 维确定性 n-gram 离线回退），融合语义相似度提升经验召回准确度；高价值图谱节点新增 PG `LISTEN/NOTIFY` 事件派发与自动派生 `AgentIntent`。
+- **Wave 4 · PR Webhook 闭环、合规证据包与 12 靶场回归 CI 门禁**：
+  - 新增 GitHub HMAC-SHA256 / GitLab Token 鉴权 **PR Diff Webhook**（`app/schedules/pr_webhook.py`、`POST /schedules/webhooks/pr-diff`），直接产出 Markdown PR 评论与 SARIF 2.1.0 报告。
+  - 新增 **SOC 2 Type II / 等保 2.0 合规证据包**（`app/reports/compliance.py`、`GET /reports/compliance-pack`），附带确定性 `bundleSha256` 校验摘要。
+  - 新增 **12 靶场基准与 IPI/Plan-Drift CI 门禁**（`app/benchmark/harness.py`、`GET /benchmark/targets`、`POST /benchmark/targets/ci-gate`）。
+- **Wave 5 · 前端选项 A 收敛与统一驾驶舱升级**：
+  - **专项竞技场融合（`/arena`）**：新增 `ArenaPage`，用平滑滑动 `<OptionSwitcher>` 合并 CTF 夺旗与应急取证（保留 `/ctf`、`/ir` 别名）；下线并重定向 `/intranet` → `/engagements`。
+  - **全局持久审批铃铛与侧滑抽屉**：`AppShell` 顶栏新增待审批徽章与侧滑审批抽屉，支持跨页即时审批/驳回高危与 Plan-Drift 动作；版本号升至 `2.4`。
+  - **`EngagementWorkspacePage` 升级**：「沙箱与 OOB」页签新增交互 PTY 与 MITM 截获流量/自动入图；「经验 · PR · ROI」页签新增 SOC 2 / 等保 2.0 一键导出、锦标赛路由模拟与 12 靶场 CI 门禁自检。
+
+---
+
 ## [2.3.0] - 2026-11-30
 
 ### Added（P2 主动攻击图谱、自进化经验飞轮、虚拟补丁、PR Diff 灰盒与双向 MCP Server）

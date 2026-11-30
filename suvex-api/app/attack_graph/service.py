@@ -111,6 +111,53 @@ def upsert_node(
     return row
 
 
+def dispatch_high_value_node_event(
+    db: Session,
+    *,
+    node: AttackNode,
+    task_id: str | None = None,
+) -> dict[str, Any]:
+    """Wave 3：事件驱动图谱派单——命中高价值凭据/高危漏洞节点时经 PG LISTEN/NOTIFY 广播并可选派生后续意图。"""
+    from app.events.bus import activity_bus
+
+    is_high_value = node.kind == "credential" or float(node.risk_score or 0.0) >= 8.0
+    dispatched_intent_id: str | None = None
+    if not is_high_value:
+        return {"triggered": False, "intentId": None}
+
+    payload = {
+        "kind": "graph_node_high_value",
+        "target": node.target,
+        "nodeId": node.id,
+        "nodeKey": node.node_key,
+        "nodeKind": node.kind,
+        "riskScore": node.risk_score,
+        "label": node.label,
+    }
+    try:
+        activity_bus.publish(payload)
+    except Exception:  # noqa: BLE001
+        pass
+
+    if task_id:
+        from app.agents import graph_service
+        from app.agents.graph_models import AgentTask
+
+        task = db.get(AgentTask, task_id)
+        if task is not None and task.status not in ("completed", "cancelled"):
+            intent = graph_service.add_intent(
+                db,
+                task=task,
+                summary=(
+                    f"[图谱自动派单] 基于高价值节点 `{node.node_key}` ({node.label}) "
+                    f"执行横向权限矩阵 (cross_auth_matrix) 与 2 跳邻域验证"
+                )[:1800],
+                priority=8,
+            )
+            dispatched_intent_id = intent.id
+    return {"triggered": True, "intentId": dispatched_intent_id, "event": payload}
+
+
 def upsert_edge(
     db: Session,
     *,

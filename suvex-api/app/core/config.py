@@ -401,6 +401,26 @@ class Settings(BaseSettings):
     #: 健康检查本身仍然可用（回 `status`），只是不再回镜像名。
     expose_sandbox_image: bool = False
 
+    # ── Wave 1-4 Option A 架构开关（全部默认安全、零重中间件）────
+    #: 可选 OTLP/HTTP Trace 导出端点（如 http://127.0.0.1:4318）；为空则仅落 PostgreSQL llm_traces。
+    otel_exporter_otlp_endpoint: str = ""
+    #: Option A：默认关闭历史纯文本 `ACTION:` 回退解析，全栈优先原生 Function Calling。
+    allow_legacy_text_action: bool = False
+    #: 统一 Egress Proxy（SNI/Host/IPv4+IPv6 实时 Scope 代理）；默认关闭，开启后随服务启动。
+    egress_proxy_enabled: bool = False
+    egress_proxy_port: int = 18082
+    #: 沙箱温池预热容器数量（0=按需启动；建议 2 降冷启至 <500ms）。
+    sandbox_warm_pool_size: int = 0
+    #: 可选外部 Embedding API（配合 pgvector / 向量检索；留空自动回退离线混合召回）。
+    embedding_api_url: str = ""
+    embedding_api_key: str = ""
+    embedding_model: str = ""
+    #: GitHub / GitLab PR Diff Webhook 验签密钥（为空时 Webhook 端点返回 503 拒绝未配置访问）。
+    github_webhook_secret: str = ""
+    gitlab_webhook_token: str = ""
+    github_api_token: str = ""
+    gitlab_api_token: str = ""
+
     @field_validator("cors_origins")
     @classmethod
     def _strip_origins(cls, value: str) -> str:

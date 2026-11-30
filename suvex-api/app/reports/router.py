@@ -115,6 +115,17 @@ def preview_report(
     )
 
 
+@router.get("/compliance-pack", summary="Wave 4：一键导出 SOC 2 / 等保 2.0 合规证据包（带 SHA-256 摘要）")
+def export_compliance_pack(
+    _identity: ReadDep,
+    db: DbDep,
+    standard: str = "soc2",
+) -> dict[str, Any]:
+    from app.reports.compliance import build_compliance_pack
+
+    return build_compliance_pack(db, standard=standard)
+
+
 @router.get("/{reportId}", response_model=ReportOut, summary="报告详情（含冻结的 findingIds）")
 def read_report(reportId: str, _identity: ReadDep, db: DbDep) -> dict[str, Any]:  # noqa: N803
     return service.to_out(service.get_report(db, reportId))

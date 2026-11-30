@@ -7,7 +7,7 @@
 **自治安全测试与 CTF 智能体工作台**  
 *Autonomous Security Testing & CTF Agent Workbench*
 
-[![Version](https://img.shields.io/badge/version-2.3.0-4F46E5?style=flat-square)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.4.0-4F46E5?style=flat-square)](./CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=flat-square&logo=python&logoColor=white)](./suvex-api/pyproject.toml)
 [![React](https://img.shields.io/badge/React-19-0EA5E9?style=flat-square&logo=react&logoColor=white)](./suvex-web/package.json)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&logo=fastapi&logoColor=white)](./suvex-api)
@@ -75,18 +75,18 @@
   - 侧边栏收敛为 **7 大核心一级区** + 可折叠二级「专业子模块（15）」抽屉（完整保留 22 条路由与 `⌘K` 全局跳转），核心交互聚合至 `/engagements` 战役工作台。
   - 支持 **`Copilot` / `Supervised` / `Autonomous`** 实时可调三档自治滑块与运行中即时纠偏（`POST /chat/sessions/{id}/steer`）。
   - `AgentIntent` 支持真实 `depends_on` 依赖拓扑调度、独立会话多 Worker 并发执行、DB 互斥租约自愈以及零 Redis 依赖的 **PostgreSQL `LISTEN/NOTIFY`** 跨进程实时事件扇出。
-- **攻验分离的确定性实证引擎（0-Token 1-Click Verify）与内置 OOB 中心**
-  - 废除模型自封 L2：未携带服务端 HMAC 签章的发现最高封顶 `L1`；支持 `http_replay`、`cross_identity_diff`、`oob_callback` 结构化 **`ProofBundle`**，一键复测消耗 **0 LLM Token**。
+- **攻验分离的确定性实证引擎（5/5 0-Token ProofBundle）与内置 OOB 中心**
+  - 废除模型自封 L2 与旧版裸线程 LLM 自证：未携带服务端 HMAC 签章的发现最高封顶 `L1`；支持 `http_replay`、`cross_identity_diff`、`oob_callback`、`browser_dom_assert`、`sandbox_script` **全 5 类结构化 `ProofBundle`**，一键复测消耗 **0 LLM Token**。
   - 内置带硬 TTL 的 OOB 回调接收器（`/stage/oob/{token}`，自动脱敏 `Authorization`/`Cookie` 头）与跨扫描规范指纹去重（自动归并历史检出并重开复发漏洞）。
-- **执行平面三件套与降本增效**
-  - 新增 **`cross_auth_matrix`**（直接联动密文凭据库对比 BOLA/IDOR 越权，绝不回显明文）、容器内持久化 **`tmux` 交互终端**（`pty_open/send/read/close`）及高噪工具输出摘要器（`nmap` / `ffuf` / `gobuster`）。
-  - 静态 System Prompt 与动态 `<live_state>` 分离并启用 Anthropic `cache_control: ephemeral` 前缀缓存；MCP 工具发现支持 60s TTL 缓存。
-- **PostgreSQL 原生主动攻击图谱、脱敏经验库与防御闭环**
-  - **主动攻击图谱**：确定性聚合黑板事实、凭据元数据与漏洞，使用 PostgreSQL `WITH RECURSIVE` 计算攻击链与单点修复收益最高的 **Top-K 咽喉修复点（Choke Points）**。
-  - **自进化脱敏经验库（`AttackPlaybook`）与模型 ROI**：严格白名单脱敏（自动剥离客户域名、IP、JWT、Token、Flag），支持漏洞一键蒸馏、离线混合语义召回与按模型统计 `$/Verified-Finding`。
-  - **紫队虚拟补丁 & PR Diff 灰盒微渗透**：一键导出 Nginx / ModSecurity / Sigma 虚拟补丁草案；解析 Git Unified Diff 自动定位路由变更、鉴权移除与危险 Sink 并生成并行 DAG 任务。
-- **原生 CTF 夺旗与多模型赛跑**
-  - 原生对接 CTF2 远程 HTTP MCP 拉题与靶机生命周期调度，支持独立解题队列、多模型并行赛跑、`safe / auto` 交 Flag 策略与 Writeup 自动交付。
+- **执行平面增强与降本增效**
+  - 新增纯 Python **Egress Proxy**（SNI/Host Scope + IPv4/IPv6 防私网/重绑定）、容器内 **`mitmdump` 流量拦截与 80% 确定性自动建图**、**沙箱温池（`SandboxWarmPool`）**、**MCP 会话连接池**、`cross_auth_matrix` 越权矩阵、`tmux` 交互式 PTY 终端及 Browser 录登录密文入库。
+  - 新增 **Plan-Drift IPI 熔断器**、**级联/锦标赛模型路由器**（`POST /playbooks/route-model`）、自动 `llm_traces` 遥测与零重 SDK 的 **OTel OTLP/HTTP** 导出。
+- **多租户项目空间、独立物理资产表、主动攻击图谱与防御/合规闭环**
+  - 新增 `projects` / `project_memberships`（4 级 RBAC）、独立物理 `assets` 表与 Durable `execution_runs`（PG `SKIP LOCKED` 认领与崩溃恢复）。
+  - **主动攻击图谱 & 向量经验库**：PostgreSQL `WITH RECURSIVE` 咽喉修复点推理 + 高价值节点 `LISTEN/NOTIFY` 自动派发；`AttackPlaybook` 支持脱敏蒸馏与混合向量召回。
+  - **防御与企业级交付**：紫队虚拟补丁（Nginx / ModSecurity / Sigma）、GitHub/GitLab **PR Diff Webhook**（Markdown 评论 + SARIF 2.1.0）、**SOC 2 Type II / 等保 2.0 合规证据包**及 **12 靶场 + IPI/Plan-Drift CI 门禁**。
+- **专项竞技场融合（`/arena`）与全局持久审批抽屉**
+  - 使用统一平滑 `<OptionSwitcher>` 合并 CTF 夺旗与应急取证至 `/arena`（保留 `/ctf`、`/ir` 路由兼容），侧边栏内置全局待审批铃铛与侧滑审批抽屉。
 
 ---
 
@@ -110,7 +110,7 @@ flowchart LR
     Proof --> Sandbox
     Chat --> MCP["外部 MCP 服务<br/>(stdio / HTTP · 60s 发现缓存)"]
     Core --> LLM["云端 & 本地大模型<br/>(Anthropic Cache / 熔断 / Model ROI Trace)"]
-    Core --> DB[("PostgreSQL 16 单库底座<br/>64 张表：业务状态 / 攻击图谱 / 经验库 / llm_traces / 审计")]
+    Core --> DB[("PostgreSQL 16 单库底座<br/>68 张表：项目与资产 / 执行图与 Durable Runs / 攻击图谱 / 向量经验库 / 审计")]
 ```
 
 ---
@@ -139,7 +139,7 @@ Suvex 2 不仅可作为 MCP Client 挂载外部安全工具，还通过 `POST /a
 
 ## 工作台矩阵
 
-Suvex 2 前端将 **22 个全链路接入的工作台页面**收敛为 **7 大核心一级区 + 15 个可折叠专业子模块**，支持明/暗双主题、本地离线字体与 `⌘K` 全局命令面板：
+Suvex 2 前端将核心工作台收敛为 **7 大核心一级区 + 14 个可折叠专业子模块**（CTF 与应急响应合并至 `/arena` 专项竞技场，原 `/intranet` 自动重定向至 `/engagements`），支持明/暗双主题、本地离线字体、`⌘K` 全局命令面板与全局审批抽屉：
 
 | 分组 | 模块 | 路由 | 核心能力 |
 | :--- | :--- | :--- | :--- |
@@ -149,15 +149,13 @@ Suvex 2 前端将 **22 个全链路接入的工作台页面**收敛为 **7 大�
 | | 扫描任务 | `/scans` | 授权评估/CTF/复测全生命周期、双扫描差异对比、运行中线索注入与批量重跑 |
 | | 作战编排图 | `/missions` | 多智能体目标-意图-Worker 协同图谱、人工举证验收与 Markdown 战报 |
 | | 智能体活动 | `/activity` | 毫秒级 SSE 事件流、5 阶段泳道视图、实时检索与线索注入 |
-| | 内网会话 | `/intranet` | Webshell / 反弹 / SSH 立足点加密台账（仅登记，不自动外连） |
-| **资产与产出** | 漏洞发现 | `/findings` | 列表/聚合双视图、严格状态机流转、附件存证、一键智能体复测及 CSV / SARIF 导出 |
-| | 资产总览 | `/assets` | 目标台账、测试覆盖度缺口清单、交互式攻击面拓扑图与蜜罐特征评分 |
-| | 交付报告 | `/reports` | 按扫描/目标组装报告，支持 Markdown 下载与可视化打印 / 另存为 PDF |
-| | 凭据库 | `/credentials` | 服务端密文存储、按需揭示（自动限时清屏）与横向复用风险评分 |
+| **资产与产出** | 漏洞发现 | `/findings` | 列表/聚合双视图、严格状态机流转、附件存证、5/5 0-Token ProofBundle 复测及 CSV / SARIF 导出 |
+| | 资产总览 | `/assets` | 独立物理资产表、攻击链与咽喉修复点 (CTE)、交互式攻击面拓扑图与蜜罐特征评分 |
+| | 交付报告 | `/reports` | 按扫描/目标组装报告、SOC 2 Type II / 等保 2.0 合规证据包导出及 PDF 打印 |
+| | 凭据库 | `/credentials` | 服务端密文存储、Browser 录登录自动入库、按需揭示（自动限时清屏）与横向复用评分 |
 | | 文件管理 | `/files` | 跨会话检索、下载与清理智能体产出的脚本、取证包与报告 |
-| **自动化与专项** | CTF 夺旗 | `/ctf` | 题库同步、独立解题队列、多模型赛跑、`safe/auto` 交 Flag 策略与靶机释放 |
-| | 应急响应 | `/ir` | 上传日志/PCAP 证据包，只读复盘入侵时间线并生成处置工单 |
-| | 定时复查 | `/schedules` | 周期性自动复查计划、按目标自动模型路由与连续失败追踪 |
+| **自动化与专项** | 专项竞技场 | `/arena` | CTF 夺旗（`/ctf`）与应急取证（`/ir`）平滑融合工作台：多模型赛跑、安全交 Flag 与证据包入侵时间线复盘 |
+| | 定时复查 | `/schedules` | 周期性自动复查计划、GitHub/GitLab PR Diff Webhook 与 12 靶场 CI 门禁 |
 | **能力与治理** | 工具与 MCP | `/tools` | 内置工具开关、外部 MCP 服务管理与实测试连、沙箱命令配方探测 |
 | | 技能库 | `/skills` | 内置只读与自定义技能卡编写，统计真实加载热度 |
 | | Agent 角色 | `/agents` | 管理专家角色画像，配置工具、技能与 MCP 能力边界 |

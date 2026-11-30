@@ -37,6 +37,7 @@ from app.kernel.models import (  # noqa: F401
 )
 from app.members.models import Member  # noqa: F401
 from app.playbooks.models import AttackPlaybook, LlmTrace  # noqa: F401
+from app.projects.models import AssetEntity, ExecutionRun, Project, ProjectMembership  # noqa: F401
 from app.providers.models import ProviderAccount  # noqa: F401
 from app.reports.models import Report, ReportFinding  # noqa: F401
 from app.scans.models import Scan  # noqa: F401
@@ -93,4 +94,8 @@ __all__ = [
     "AttackEdge",
     "AttackPlaybook",
     "LlmTrace",
+    "Project",
+    "ProjectMembership",
+    "AssetEntity",
+    "ExecutionRun",
 ]
