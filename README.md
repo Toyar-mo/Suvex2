@@ -13,7 +13,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&logo=fastapi&logoColor=white)](./suvex-api)
 [![License](https://img.shields.io/badge/License-Apache--2.0-10B981?style=flat-square)](./suvex-api/pyproject.toml)
 
-[核心能力](#核心能力) · [系统架构](#系统架构) · [工作台矩阵](#工作台矩阵) · [安全边界设计](#安全边界设计) · [快速开始](#快速开始) · [更新日志](./CHANGELOG.md) · [API 契约](./docs/api-contract.md)
+[界面预览](#界面预览) · [核心能力](#核心能力) · [系统架构](#系统架构) · [工作台矩阵](#工作台矩阵) · [安全边界设计](#安全边界设计) · [快速开始](#快速开始) · [更新日志](./CHANGELOG.md) · [API 契约](./docs/api-contract.md)
 
 </div>
 
@@ -21,8 +21,47 @@
 
 **Suvex 2** 是面向安全研究员、渗透测试工程师与 CTF 战队的第二代自治智能体工作台（演进自 [Suvex](https://github.com/Toyar-mo/Suvex)）。项目将**容器化沙箱执行内核**、**多智能体协同作战编排**、**MCP 外部能力接入**与全新重构的 **Editorial Studio 21 模块前端工作台**融为一体，覆盖从资产侦察、漏洞复现、CTF 夺旗、应急溯源到交付报告与合规审计的完整闭环。
 
+<p align="center">
+  <img src="./docs/screenshots/landing.png" alt="Suvex 2 Editorial Studio 首页" width="100%" />
+</p>
+
 > [!WARNING]
 > **仅限授权安全测试使用**：Suvex 2 具备在隔离沙箱内执行渗透测试与漏洞验证的能力。严禁在未获得目标系统明确书面授权的前提下发起扫描或利用行为；所有风险与法律责任由使用者自行承担。
+
+---
+
+## 界面预览
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="./docs/screenshots/overview.png" alt="全局态势总览" />
+      <p align="center"><strong>全局态势总览</strong> — EventBus 实时推送、风险态势与 Token 趋势</p>
+    </td>
+    <td width="50%">
+      <img src="./docs/screenshots/chat.png" alt="对话工作台" />
+      <p align="center"><strong>对话工作台</strong> — 执行计划、多步工具轨迹与隔离沙箱工作区</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="./docs/screenshots/ctf.png" alt="CTF 夺旗工作台" />
+      <p align="center"><strong>CTF 夺旗工作台</strong> — 远程 HTTP MCP 拉题、多模型赛跑与安全交 Flag 策略</p>
+    </td>
+    <td width="50%">
+      <img src="./docs/screenshots/activity.png" alt="实时智能体活动流" />
+      <p align="center"><strong>实时智能体活动流</strong> — 毫秒级 SSE 事件轨迹、推理与工具遥测</p>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>查看更多界面：操作审计日志（只追加留痕与取证导出）</strong></summary>
+<br />
+<p align="center">
+  <img src="./docs/screenshots/audit.png" alt="操作审计日志" width="100%" />
+</p>
+</details>
 
 ---
 
