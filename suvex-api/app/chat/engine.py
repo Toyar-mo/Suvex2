@@ -1358,7 +1358,14 @@ def _render_history(rows: list[Any]) -> list[dict[str, str]]:
 
     所以它落库、给界面看，但不回喂。
     """
+    from app.core import ipi_guard
+
     out: list[dict[str, str]] = []
+    session_seed = next(
+        (str(getattr(r, "session_id", "") or "") for r in rows if getattr(r, "session_id", None)),
+        "",
+    )
+    nonce = ipi_guard.session_nonce(session_seed)
     for row in rows:
         role = row.role
         content = row.content or ""
@@ -1379,12 +1386,15 @@ def _render_history(rows: list[Any]) -> list[dict[str, str]]:
                     args = "{}"
                 if len(args) > 500:
                     args = args[:500] + "…"
+            safe_body, _ipi_signals = ipi_guard.wrap_untrusted_output(
+                body, source=name, nonce=nonce
+            )
             out.append(
                 {
                     "role": "user",
                     "content": (
                         f"[工具结果]{failed} `{name}` 参数 {args}\n"
-                        f"--------\n{body}"
+                        f"--------\n{safe_body}"
                     ),
                 }
             )
@@ -2331,6 +2341,7 @@ async def _tool_verify_http(ctx: _ToolContext, args: dict[str, Any]) -> str:
 
     import httpx
 
+    from app.chat import scope as chat_scope
     from app.core.netguard import GuardedHTTPTransport, ensure_guarded
     from app.scans import validators
 
@@ -2350,6 +2361,10 @@ async def _tool_verify_http(ctx: _ToolContext, args: dict[str, Any]) -> str:
     try:
         if kind == "replay":
             spec = _request_spec_from_args(args)
+            if ctx is not None:
+                blocked = chat_scope.reject_reason(ctx, text=spec.url, tool="verify_http")
+                if blocked:
+                    return blocked
             outcome = await asyncio.to_thread(
                 validators.replay,
                 spec,
@@ -2362,10 +2377,17 @@ async def _tool_verify_http(ctx: _ToolContext, args: dict[str, Any]) -> str:
             experiment = args.get("experiment") or args
             if not isinstance(control, dict) or not isinstance(experiment, dict):
                 raise ValueError("control / experiment 必须是对象")
+            control_spec = _request_spec_from_args(control)
+            experiment_spec = _request_spec_from_args(experiment)
+            if ctx is not None:
+                for target_url in (control_spec.url, experiment_spec.url):
+                    blocked = chat_scope.reject_reason(ctx, text=target_url, tool="verify_http")
+                    if blocked:
+                        return blocked
             outcome = await asyncio.to_thread(
                 validators.differential,
-                _request_spec_from_args(control),
-                _request_spec_from_args(experiment),
+                control_spec,
+                experiment_spec,
                 markers=markers,
                 client_factory=factory,
             )
@@ -3977,6 +3999,7 @@ def _system_prompt_for(
     challenge_category: str | None = None,
     mcp_catalog: mcp_tools.McpToolCatalog | None = None,
     db: Session | None = None,
+    include_todos: bool = True,
     locale: str | None = None,
 ) -> str:
     """按会话设置渲染系统提示词。
@@ -4008,7 +4031,8 @@ def _system_prompt_for(
         challenge_category=challenge_category,
         # ★ v1.89：计划是**库里的状态**，不是上一轮说了什么。每轮重读，
         #   所以窗口外（被截断）的旧计划依然在提示词里。
-        todos=todo_store.list_todos(db, session.id) if db is not None else None,
+        todos=todo_store.list_todos(db, session.id) if (db is not None and include_todos) else None,
+        include_todos=include_todos,
         locale=locale,
     )
     # 注入绑定题目的实时靶机地址与约束（每轮重读，确保靶机重启/续期后立即生效）
@@ -4160,20 +4184,19 @@ async def run_turn(
     native_tools = _gateway_supports_tools(gateway)
     challenge_category = _challenge_category(db, session)
 
-    def system_now() -> str:
-        # 每轮重读计划：模型在同一轮里会 create/update todo；只在轮次开始时
-        # 渲染一次的话，“3/3 完成”要等下一轮才被看到，而它已经接着干别的了。
-        return _system_prompt_for(
-            session,
-            explicit_tools,
-            native_tools=native_tools,
-            challenge_category=challenge_category,
-            mcp_catalog=ctx.mcp,
-            db=db,
-            locale=locale,
-        )
-
-    system = system_now()
+    # P0-3：静态 System Prompt 只在轮次开始构建一次（include_todos=False），
+    # 保证多轮工具往返间 System 前缀逐字节稳定，最大化 Anthropic/OpenAI/DeepSeek KV Cache 命中率；
+    # 实时 todo 计划与工具上限提醒改为在每轮消息尾部通过 <live_state> 注入（不落库）。
+    system = _system_prompt_for(
+        session,
+        explicit_tools,
+        native_tools=native_tools,
+        challenge_category=challenge_category,
+        mcp_catalog=ctx.mcp,
+        db=db,
+        include_todos=False,
+        locale=locale,
+    )
 
     #: 打开审批时，这些工具不执行、只挂起。
     gate_on = bool(session.require_approval) and not _auto_approve_active(session)
@@ -4356,15 +4379,29 @@ async def run_turn(
 
         # ★ v1.13：`round_index - nudges_used` —— 纠偏轮不消耗工具预算。
         at_limit = (round_index - nudges_used) >= MAX_TOOL_ROUNDS
-        system_this_round = system_now()
+        system_this_round = system
+        live_chunks: list[str] = []
+        todos_block = todo_store.render_todos(todo_store.list_todos(db, session.id)).strip()
+        if todos_block:
+            live_chunks.append(todos_block)
         if at_limit:
             result.hit_tool_limit = True
-            system_this_round = (
-                system
-                + "\n\n## ⚠️ 工具调用已到本轮上限\n\n"
-                "不要再写 ACTION。现在直接用一段话总结：你做了什么、"
+            live_chunks.append(
+                "## ⚠️ 工具调用已到本轮上限\n\n"
+                "不要再调用任何工具或写 ACTION。现在直接用一段话总结：你做了什么、"
                 "拿到了什么结果、还有什么没做完。"
             )
+        if live_chunks:
+            live_block = "<live_state>\n" + "\n\n".join(live_chunks) + "\n</live_state>"
+            if messages and messages[-1].get("role") == "user" and isinstance(
+                messages[-1].get("content"), str
+            ):
+                messages[-1] = {
+                    **messages[-1],
+                    "content": messages[-1]["content"] + "\n\n" + live_block,
+                }
+            else:
+                messages.append({"role": "user", "content": live_block})
 
         try:
             model_started = time.monotonic()

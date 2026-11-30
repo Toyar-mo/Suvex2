@@ -19,10 +19,16 @@ from app.providers.models import ProviderAccount
 from app.scans.models import Scan
 
 _BOOT_MONOTONIC = time.monotonic()
+_DOCKER_PROBE_TTL_SECONDS = 3.0
+_DOCKER_PROBE_CACHE: tuple[float, dict[str, Any]] | None = None
 
 
 def _probe_docker_sandboxes() -> dict[str, Any]:
-    """轻量探测运行中的安全沙箱容器数（2 秒超时，失败不阻塞接口）。"""
+    """轻量探测运行中的安全沙箱容器数（3 秒缓存 + 2 秒超时，防止轮询打满线程池）。"""
+    global _DOCKER_PROBE_CACHE
+    now = time.monotonic()
+    if _DOCKER_PROBE_CACHE is not None and (now - _DOCKER_PROBE_CACHE[0]) < _DOCKER_PROBE_TTL_SECONDS:
+        return dict(_DOCKER_PROBE_CACHE[1])
     try:
         proc = subprocess.run(
             ["docker", "ps", "--format", "{{.Names}}\t{{.Image}}\t{{.Status}}"],
@@ -32,7 +38,9 @@ def _probe_docker_sandboxes() -> dict[str, Any]:
             check=False,
         )
         if proc.returncode != 0:
-            return {"dockerAvailable": False, "runningTotal": 0, "sandboxCount": 0, "containers": []}
+            res = {"dockerAvailable": False, "runningTotal": 0, "sandboxCount": 0, "containers": []}
+            _DOCKER_PROBE_CACHE = (now, res)
+            return dict(res)
         rows = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
         containers = []
         sandbox_count = 0
@@ -48,14 +56,18 @@ def _probe_docker_sandboxes() -> dict[str, Any]:
             if is_sandbox:
                 sandbox_count += 1
             containers.append({"name": name, "image": image, "status": status, "isSandbox": is_sandbox})
-        return {
+        res = {
             "dockerAvailable": True,
             "runningTotal": len(containers),
             "sandboxCount": sandbox_count,
             "containers": containers[:12],
         }
+        _DOCKER_PROBE_CACHE = (now, res)
+        return dict(res)
     except Exception:  # noqa: BLE001
-        return {"dockerAvailable": False, "runningTotal": 0, "sandboxCount": 0, "containers": []}
+        res = {"dockerAvailable": False, "runningTotal": 0, "sandboxCount": 0, "containers": []}
+        _DOCKER_PROBE_CACHE = (now, res)
+        return dict(res)
 
 
 def collect_telemetry(db: Session) -> dict[str, Any]:
@@ -119,6 +131,22 @@ def collect_telemetry(db: Session) -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         pool_info = {}
 
+    sandbox_probe = _probe_docker_sandboxes()
+    try:
+        from app.chat.models import SandboxInstance
+
+        ledger_running = int(
+            db.scalar(
+                select(func.count(SandboxInstance.container_name)).where(
+                    SandboxInstance.status == "running"
+                )
+            )
+            or 0
+        )
+        sandbox_probe["ledgerRunning"] = ledger_running
+    except Exception:  # noqa: BLE001
+        sandbox_probe["ledgerRunning"] = 0
+
     return {
         "version": settings.app_version,
         "uptimeSeconds": int(time.monotonic() - _BOOT_MONOTONIC),
@@ -141,6 +169,6 @@ def collect_telemetry(db: Session) -> dict[str, Any]:
             "defaultLabel": default_provider.label if default_provider else None,
             "defaultModel": default_provider.model if default_provider else None,
         },
-        "sandboxes": _probe_docker_sandboxes(),
+        "sandboxes": sandbox_probe,
         "dbPool": pool_info,
     }

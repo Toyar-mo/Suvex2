@@ -152,8 +152,9 @@ async def lifespan(_app: FastAPI):
 
         with sla_session_scope() as session:
             findings_service.backfill_sla(session)
+            findings_service.backfill_fingerprints(session)
     except Exception:  # noqa: BLE001
-        logger.exception("补齐修复时限失败（不影响启动）")
+        logger.exception("补齐修复时限/跨扫描指纹失败（不影响启动）")
 
     # ★ 调度器要在**孤儿回收之前**启动还是之后？
     # 之后 —— 回收会把上一次运行遗留的 `running` 扫描清掉，
@@ -207,9 +208,11 @@ async def lifespan(_app: FastAPI):
     #
     # ⚠️ 清理失败**不阻断启动**（函数内部只记 warning）—— 一次清理
     #    失败不该升级成服务起不来。
+    from app.chat import sandbox as chat_sandbox_mod
     from app.kernel import runner as ctf2_runner
 
     ctf2_runner.sweep_orphan_sandboxes()
+    chat_sandbox_mod.reconcile_sandbox_ledger()
 
     # ★★ 保证解题沙箱所在的 Docker 网络存在（2026-10-01 实测补）。
     #
@@ -235,6 +238,8 @@ async def lifespan(_app: FastAPI):
     #
     # ⚠️ 失败不阻断启动（函数内部只记 warning），与清理那条同一理由。
     ctf2_runner.ensure_ctf2_network()
+    ctf2_runner.ensure_pentest_network()
+    ctf2_runner.ensure_agent_network()
 
     ctf2_scheduler.start()
 

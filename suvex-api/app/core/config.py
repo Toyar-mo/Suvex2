@@ -127,6 +127,9 @@ class Settings(BaseSettings):
     # 置 false 会让本地模型完全不可用。云厂商的元数据地址
     # （169.254.169.254）无论这个开关如何都会被拦 —— 见 providers/llm.py。
     allow_private_llm_endpoints: bool = True
+    # P0-3：是否对 Anthropic Messages API 启用显式 Prompt Caching（cache_control=ephemeral）。
+    # 若使用不兼容数组形态 system 块的第三方中转网关，可通过 SUPEX_LLM_PROMPT_CACHING=0 关闭。
+    llm_prompt_caching: bool = True
 
     # ── 扫描执行（任务 3）──────────────────────────────────
     #

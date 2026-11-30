@@ -1058,15 +1058,28 @@ def _verify_item(item: dict[str, object]) -> object | None:
     return None
 
 
-def _level_with_verification(level: str, outcome: object | None) -> str:
-    """验证通过 → L2；验证不通过 → 最多 L1（不能保留模型自述的 L2）。"""
+def _level_with_verification(
+    level: str,
+    outcome: object | None,
+    *,
+    item: dict[str, Any] | None = None,
+) -> str:
+    """P0-4 确定性 L2 门禁：
+
+    - 确定性验证器执行通过 → 晋升 `L2`；
+    - 确定性验证器执行不通过 → 上限 `L1`；
+    - 未执行验证器且无服务端/人工签章 → 不允许模型自封 `L2`，上限压回 `L1`。
+    """
+    from app.kernel import evidence as evidence_mod
     from app.scans import validators
 
-    if not isinstance(outcome, validators.ValidationOutcome):
-        return level
-    if outcome.passed:
-        return "L2"
-    return "L1" if level == "L2" else level
+    if isinstance(outcome, validators.ValidationOutcome):
+        if outcome.passed:
+            return "L2"
+        return "L1" if level == "L2" else level
+    if level == "L2" and not evidence_mod.has_deterministic_attestation(item or {}):
+        return "L1"
+    return level
 
 
 def _normalize_grade(value: object) -> str:
@@ -1163,22 +1176,35 @@ def _write_vulnerabilities(spec: LaunchSpec, outcome: object) -> None:
             #   `app/kernel/evidence.py`，不是模型自己说了算）。
             #   L0 = 纯推断，只进 observations，**不进** vulnerabilities ——
             #   漏洞统计是对外最常引用的数字，不能被未验证的推断污染。
-            level = evidence_mod.level_for(item)
-            # ★ v1.81：模型给了结构化 `verify` 就真跑一次验证器。
-            #   通过 → L2（可进 findings 且标 verified）；不通过 → 最多 L1。
+            raw_level = evidence_mod.level_for(item)
+            # ★ v1.81 / P0-4：模型给了结构化 `verify` 就真跑一次验证器。
+            #   通过 → L2（可进 findings 且标 verified）；不通过或无确定性签章 → 最多 L1。
             # ⚠️ 不能叫 `outcome`：那是本函数的参数（整个 SolveOutcome），
             #   覆盖它会让后面的 workorders / observations 全部丢。
             verified = _verify_item(item)
             if verified is not None:
                 item = {
                     **item,
+                    "server_verified": bool(verified.passed),
+                    "verified_by": "validator" if verified.passed else "",
                     "evidence": (
                         str(item.get("evidence") or "")
                         + f"\n\n[validator:{verified.kind}] {verified.summary}\n"
                         + verified.evidence
                     ).strip(),
                 }
-            level = _level_with_verification(level, verified)
+            level = _level_with_verification(raw_level, verified, item=item)
+            if raw_level == "L2" and level == "L1" and verified is None:
+                existing_rationale = str(item.get("confidence_rationale") or "").strip()
+                guard_note = (
+                    "[确定性门禁] 模型声明了对照实验但未附带可执行验证器签章，已自动降级为 L1 待复核。"
+                )
+                item = {
+                    **item,
+                    "confidence_rationale": (
+                        f"{existing_rationale}\n{guard_note}" if existing_rationale else guard_note
+                    ),
+                }
             if not evidence_mod.should_enter_findings(level):
                 continue
             verification = _normalize_verification(item.get("verification"))

@@ -1079,19 +1079,12 @@ def sweep_orphan_sandboxes() -> int:
     return len(ids)
 
 
-def _network_icc_disabled() -> bool | None:
-    """`CTF2_NETWORK` 当前有没有关掉容器互通。网络不在时返回 `None`。
-
-    ## ★ 为什么不能用 `docker network ls` 判断
-
-    网络**存在**与网络**配置对**是两件事。原来的实现只查"在不在"，
-    于是"网络在、但 `enable_icc` 是默认的 true"会被当成准备好了 ——
-    而那种状态下题目之间**是互通的**（见 `NETWORK_ICC_OPTION` 的实测表）。
-    只查存在性等于把这个安全属性交给"网络当初是谁建的"决定。
+def _network_icc_disabled(network_name: str = CTF2_NETWORK) -> bool | None:
+    """检查指定 Docker 网络当前有没有关掉容器互通。网络不在时返回 `None`。
 
     判据取 `{{index .Options "…"}}`：
-      · 网络存在且选项是 `false` → `False`
-      · 网络存在但没有这个选项（默认 true）→ `True`
+      · 网络存在且选项是 `false` → `False`（未互通 = 已隔离）
+      · 网络存在但没有这个选项（默认 true）→ `True`（处于互通态，需要迁移）
       · 网络不存在 → `None`（`inspect` 退出码 1）
     """
     result = _run(
@@ -1099,7 +1092,7 @@ def _network_icc_disabled() -> bool | None:
             "docker",
             "network",
             "inspect",
-            CTF2_NETWORK,
+            network_name,
             "--format",
             f'{{{{index .Options "{NETWORK_ICC_OPTION}"}}}}',
         ],
@@ -1253,12 +1246,19 @@ def ensure_pentest_network() -> bool:
 
     失败不阻断：返回 False 只记 warning，真正失败会在起容器时暴露。
     """
-    inspected = _run(
-        ["docker", "network", "inspect", PENTEST_NETWORK],
-        timeout=30,
-    )
-    if inspected.ok:
+    icc_open = _network_icc_disabled(PENTEST_NETWORK)
+    if icc_open is False:
         return True
+    if icc_open is True:
+        removed = _run(["docker", "network", "rm", PENTEST_NETWORK], timeout=60)
+        if not removed.ok:
+            logger.warning(
+                "渗透评估网桥 %s 的容器互通未关闭，但当前仍有容器挂载，本轮暂不重建：%s",
+                PENTEST_NETWORK,
+                removed.stderr.strip() or "未知原因",
+            )
+            return True
+        logger.warning("已删除并准备重建渗透评估网桥 %s 以强制关闭容器互通（ICC=false）", PENTEST_NETWORK)
 
     created = _run(
         [
@@ -2695,25 +2695,62 @@ class LlmGateway:
 
     def _body(
         self,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
         *,
         system: str,
         tools: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         if self.anthropic:
+            from app.core.config import get_settings
+
+            use_cache = bool(get_settings().llm_prompt_caching) and len(system) >= 1024
             # Messages API 的 system 是**顶层字段**，不是一条 message。
-            # 放进 messages 会得到 400。
-            body = {
+            # P0-3：达到缓存门槛（>=1024 字符）且开启缓存时，用带 cache_control 的
+            # 文本块启用 Anthropic Prompt Caching，降低长程多轮输入费用。
+            system_payload: Any = (
+                [
+                    {
+                        "type": "text",
+                        "text": system,
+                        "cache_control": {"type": "ephemeral"},
+                    }
+                ]
+                if use_cache
+                else system
+            )
+            msg_payload: list[dict[str, Any]] = messages
+            if use_cache and len(messages) >= 4:
+                # 在倒数第二条 user 消息加缓存断点（不修改调用方原 list/dict），
+                # 使前序多轮历史直接命中前缀缓存。
+                user_indices = [
+                    idx
+                    for idx, m in enumerate(messages)
+                    if m.get("role") == "user" and isinstance(m.get("content"), str)
+                ]
+                if len(user_indices) >= 2:
+                    bp = user_indices[-2]
+                    msg_payload = [dict(m) for m in messages]
+                    msg_payload[bp] = {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": str(messages[bp]["content"]),
+                                "cache_control": {"type": "ephemeral"},
+                            }
+                        ],
+                    }
+            body: dict[str, Any] = {
                 "model": self.model,
                 "max_tokens": self.max_tokens,
-                "system": system,
-                "messages": messages,
+                "system": system_payload,
+                "messages": msg_payload,
             }
             if tools:
                 # Anthropic 的 tools 形状与 OpenAI 不同：外层直接是
                 # {"name","description","input_schema"}，没有 `function` 包一层，
                 # 参数键叫 `input_schema` 而不是 `parameters`。
-                body["tools"] = [
+                anth_tools = [
                     {
                         "name": t["function"]["name"],
                         "description": t["function"].get("description", ""),
@@ -2721,6 +2758,9 @@ class LlmGateway:
                     }
                     for t in tools
                 ]
+                if use_cache and anth_tools:
+                    anth_tools[-1]["cache_control"] = {"type": "ephemeral"}
+                body["tools"] = anth_tools
             return body
         body = {
             "model": self.model,
@@ -6316,24 +6356,29 @@ def _per_action_budget(count: int) -> int:
 
 
 def _format_action_results(
-    completed: Sequence[tuple[str, str, str, str]], dropped: int
+    completed: Sequence[tuple[str, str, str, str]],
+    dropped: int,
+    *,
+    nonce: str | None = None,
 ) -> str:
-    """把一轮里所有动作的输出拼成**一条** user 消息（v0.42）。
+    """把一轮里所有动作的输出拼成**一条** user 消息（v0.42 / P0-1 IPI 边界隔离）。
 
-    ## 单条时输出与批量之前**逐字符相同**
+    ## 单条时输出与批量之前**逐字符相同**（未传 nonce 时）
 
-    这是刻意的：既有行为（含提示词里教给模型的「工具 `x` 的输出：」这种
-    形状）不因为批量能力而变。只有真的写了多条时才多出抬头。
-
-    ## 多条时为什么要把条数写在抬头里
-
-    模型必须知道"我写的 7 个里只跑了 5 个"。不说的话它会按 7 份输出
-    继续推理 —— 那正是 v0.41 想治而没治到的病（旧版只提醒"只跑了 1 个"
-    却还是只跑 1 个）。现在两件事一致了：跑了哪些、没跑哪些，都写清楚。
+    传入 `nonce` 时，会对每条外部工具输出施加 `ipi_guard.wrap_untrusted_output`
+    随机边界隔离与隐写字符清洗，防止目标网页/报错通过文本协议反向注入 `ACTION:`。
     """
+    from app.core import ipi_guard
+
+    def _safe(name: str, text: str) -> str:
+        if not nonce:
+            return text
+        wrapped, _signals = ipi_guard.wrap_untrusted_output(text, source=name, nonce=nonce)
+        return wrapped
+
     if len(completed) == 1 and not dropped:
         name, _command, shown, repeated_note = completed[0]
-        return f"{repeated_note}工具 `{name}` 的输出：\n{shown}"
+        return f"{repeated_note}工具 `{name}` 的输出：\n{_safe(name, shown)}"
 
     total = len(completed) + dropped
     header = (
@@ -6345,7 +6390,7 @@ def _format_action_results(
             f"需要的话下一轮再写（一次别超过 {MAX_ACTIONS_PER_TURN} 个）。\n\n"
         )
     blocks = [
-        f"{repeated_note}### {name}：{_clip(command, 120)}\n{shown}"
+        f"{repeated_note}### {name}：{_clip(command, 120)}\n{_safe(name, shown)}"
         for name, command, shown, repeated_note in completed
     ]
     return header + "\n\n".join(blocks)
@@ -7224,10 +7269,16 @@ async def solve_in_sandbox(
                 if env_fault is not None:
                     env_fault.observe(turn=turn, command=command, output=result)
 
+            from app.core import ipi_guard as _ipi_guard
+
+            _solve_nonce = _ipi_guard.session_nonce(
+                getattr(spec, "challenge_id", None) or getattr(spec, "title", None) or "kernel"
+            )
             recent.append(
                 {
                     "role": "user",
-                    "content": _format_action_results(completed, dropped) + truncation_note,
+                    "content": _format_action_results(completed, dropped, nonce=_solve_nonce)
+                    + truncation_note,
                 }
             )
             # ★★ 靶机环境故障两阶段早停（如 K8s Pod NoNewPrivs=1 导致 /readflag SUID 失效）。

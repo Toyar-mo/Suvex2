@@ -2579,6 +2579,7 @@ def build_system_prompt(
     native_tools: bool = False,
     challenge_category: str | None = None,
     todos: list[Any] | None = None,
+    include_todos: bool = True,
     locale: str | None = None,
 ) -> str:
     """渲染最终的对话系统提示词。
@@ -2652,6 +2653,10 @@ def build_system_prompt(
     #    写着"先 command -v 确认"。
     prompt = prompt.replace("{recipe_index}", _render_recipe_index())
     prompt = prompt.replace("{skill_index}", _render_skill_index())
+    # P0-1：不可信外部数据边界规则（置于静态骨架中，逐轮不变、不破坏前缀缓存）。
+    from app.core.ipi_guard import IPI_SYSTEM_BOUNDARY_RULE
+
+    prompt += IPI_SYSTEM_BOUNDARY_RULE
     # ★ v1.81：绑定题目的对话要把题型手册正文直接给出。
     #
     # 与解题侧同一个理由（RE5/RE6 各 500 轮、`load_skill` 0 次）：只给清单，
@@ -2679,12 +2684,14 @@ def build_system_prompt(
     #   放在用户显式挂载之前，让「用户自己挂的」排更后面（更具体、更优先）。
     prompt += render_mounted_skills(persona_default_skill_texts(persona, mounted_skills))
     prompt += render_mounted_skills(mounted_skills or [])
-    # ★ v1.89：结构化计划。放在**最后** —— 它每轮都会变，是最"此刻"的信息，
-    #   而模型对上下文末尾更敏感。没有条目时不追加任何字符，所以
-    #   "没用过计划"的会话提示词逐字不变（提示词缓存命中率不受影响）。
-    from app.chat import todos as todo_store
+    # ★ v1.89 / P0-3：结构化计划。
+    #   在 `run_turn` 中传入 `include_todos=False`，由引擎把实时计划注入消息尾部
+    #   `<live_state>`，避免每轮改 todo 击穿 System Prompt 前缀 KV Cache；
+    #   保留默认 `include_todos=True` 以兼容直接调用 `build_system_prompt(todos=...)` 的调用方与测试。
+    if include_todos:
+        from app.chat import todos as todo_store
 
-    prompt += todo_store.render_todos(todos or ())
+        prompt += todo_store.render_todos(todos or ())
     return prompt
 
 

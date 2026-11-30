@@ -274,10 +274,9 @@ def test_write_vulnerabilities_roundtrips_through_importer(tmp_path: Path) -> No
                 "reasoning": "可注入",
                 "remediation": "参数化查询",
                 "cwe": "CWE-89",
-                # v0.75 起的信任分级：两个身份对比 → L2，才能落 verified。
-                # 用 single_response（L1）的话，模型自述的 confirmed 会被降级成
-                # partial —— 那条规则本身由 test_..._downgrades_self_reported 钉住。
+                # v0.75 / P0-4 信任分级：两个身份对比 + 确定性验证签章 → L2，才能落 verified。
                 "evidence_kind": "cross_identity",
+                "server_verified": True,
             }
         ],
     )
@@ -311,11 +310,10 @@ def test_write_vulnerabilities_confidence_maps_from_verification(tmp_path: Path)
     records = _write(
         tmp_path,
         [
-            # 三条都给 L2（有对照实验），这样验证的是 verification 与
-            # confidence 的映射本身，而不是被分级规则挡掉。
-            {"title": "a", "verification": "confirmed", "evidence_kind": "cross_identity"},
-            {"title": "b", "verification": "ruled_out", "evidence_kind": "cross_identity"},
-            {"title": "c", "verification": "needs_follow_up", "evidence_kind": "cross_identity"},
+            # 三条都给已签章 L2（有对照实验 + 确定性验证签章），验证 verification 与 confidence 映射。
+            {"title": "a", "verification": "confirmed", "evidence_kind": "cross_identity", "server_verified": True},
+            {"title": "b", "verification": "ruled_out", "evidence_kind": "cross_identity", "server_verified": True},
+            {"title": "c", "verification": "needs_follow_up", "evidence_kind": "cross_identity", "server_verified": True},
         ],
     )
     by_title = {r["title"]: r for r in records}
@@ -393,6 +391,7 @@ def test_write_vulnerabilities_keeps_honest_grading_fields(tmp_path: Path) -> No
                 "target": "https://example.test/profile",
                 "verification": "confirmed",
                 "evidence_kind": "cross_identity",
+                "server_verified": True,
                 "evidence": "POST bio=<script>alert(1)</script>",
                 "reasoning": "个人简介未转义直接拼进 HTML。",
                 "remediation": "输出前做 HTML 实体编码。",
@@ -442,6 +441,7 @@ def test_write_vulnerabilities_reasoning_is_not_the_evidence(tmp_path: Path) -> 
                 "target": "https://example.test/api/v1/scans/2",
                 "verification": "confirmed",
                 "evidence_kind": "cross_identity",
+                "server_verified": True,
                 "evidence": "curl -H 'Authorization: Bearer userA' https://example.test/api/v1/scans/2",
                 "reasoning": "userA 的凭据拿到了 userB 的记录，鉴权只校验登录不校验归属。",
                 "remediation": "在查询层加 owner_id 过滤。",
@@ -661,6 +661,7 @@ def test_write_vulnerabilities_keeps_both_findings_and_workorders(tmp_path: Path
                 "target": "http://x/",
                 "verification": "confirmed",
                 "evidence_kind": "cross_identity",
+                "server_verified": True,
             }
         ],
         [{"title": "IR 工单", "severity": "中", "verification": "needs_follow_up"}],
@@ -1143,20 +1144,37 @@ def test_self_reported_confirmed_is_downgraded_without_control_experiment(
 
 
 def test_control_experiment_keeps_verified(tmp_path: Path) -> None:
-    # 反面：给了对照实验（两个身份）就是 L2，confirmed 得以保留。
-    records = _write(
+    # P0-4：仅有模型自述 cross_identity 但无确定性签章 → 自动降级为 L1（medium / needs_follow_up）；
+    # 具备确定性签章（server_verified=True 或验证器通过）→ 保留 L2（high / confirmed）。
+    unattested = _write(
         tmp_path,
         [
             {
-                "title": "user 令牌可读 admin 列表",
+                "title": "模型自述越权（未签章）",
                 "verification": "confirmed",
                 "evidence_kind": "cross_identity",
                 "severity": "high",
             }
         ],
     )
-    assert records[0]["verification"] == "confirmed"
-    assert records[0]["confidence"] == "high"
+    assert unattested[0]["verification"] == "needs_follow_up"
+    assert unattested[0]["confidence"] == "medium"
+    assert "确定性门禁" in unattested[0]["confidence_rationale"]
+
+    attested = _write(
+        tmp_path,
+        [
+            {
+                "title": "user 令牌可读 admin 列表",
+                "verification": "confirmed",
+                "evidence_kind": "cross_identity",
+                "server_verified": True,
+                "severity": "high",
+            }
+        ],
+    )
+    assert attested[0]["verification"] == "confirmed"
+    assert attested[0]["confidence"] == "high"
 
 
 def test_observations_file_keeps_negative_and_l0(tmp_path: Path) -> None:

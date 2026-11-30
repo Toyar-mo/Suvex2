@@ -108,6 +108,13 @@ class Finding(Base):
             postgresql_where=text("source_ref IS NOT NULL"),
             sqlite_where=text("source_ref IS NOT NULL"),
         ),
+        # P0-4：跨扫描规范指纹索引（只索引未软删且有指纹的行，用于跨扫描去重与复发重开）。
+        Index(
+            "ix_findings_canonical_fingerprint",
+            "canonical_fingerprint",
+            postgresql_where=text("deleted_at IS NULL AND canonical_fingerprint IS NOT NULL"),
+            sqlite_where=text("deleted_at IS NULL AND canonical_fingerprint IS NOT NULL"),
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -118,6 +125,12 @@ class Finding(Base):
     # 外部工具的发现编号（`vuln-0001`）。幂等键 + 溯源。
     # 可空：手工建的记录、或将来别的来源没有这个概念。
     source_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # P0-4：跨扫描规范指纹 sha256(norm_target | norm_cwe_or_category | norm_location_or_title)。
+    canonical_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # 跨扫描累计检出次数、最近检出时间与最近检出扫描 ID（防同一次扫描 2s 轮询重复累加）。
+    seen_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    last_seen_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    last_seen_scan_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # 外部工具的 CWE / CVSS。**内部保留**（不出现在响应里）：
     # 契约 §2.2 的 `Finding` 没有这两个字段，而加字段是前端类型变更。
     # 留着是为了将来做"按 CWE 聚合"与排序时有据可查，而不是现在就用。

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -105,13 +106,119 @@ class ImportResult:
     created_max_severity: str | None = None
 
 
+_UUID_SEG_RE = re.compile(
+    r"(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+)
+_NUMERIC_SEG_RE = re.compile(r"(?<=/)\d+(?=/|$|\?)")
+
+
+def _normalize_fingerprint_target(raw: str) -> str:
+    text = (raw or "").strip().lower()
+    if not text:
+        return ""
+    if "://" in text:
+        from urllib.parse import urlsplit
+
+        try:
+            parts = urlsplit(text)
+            host = (parts.hostname or "").lower()
+            port = f":{parts.port}" if parts.port and parts.port not in (80, 443) else ""
+            path = (parts.path or "").rstrip("/")
+            if host:
+                return f"{host}{port}{path}"
+        except ValueError:
+            pass
+    return text.rstrip("/")
+
+
+def _normalize_fingerprint_location(affected: list[str] | tuple[str, ...] | None, title: str) -> str:
+    loc = ""
+    if affected:
+        for entry in affected:
+            candidate = str(entry or "").strip()
+            if candidate:
+                loc = candidate
+                break
+    if loc:
+        from urllib.parse import parse_qsl, urlsplit
+
+        if "://" in loc or loc.startswith("/"):
+            try:
+                parts = urlsplit(loc)
+                path = _UUID_SEG_RE.sub("{uuid}", parts.path or "")
+                path = _NUMERIC_SEG_RE.sub("{id}", path).rstrip("/").lower()
+                qkeys = sorted({k.lower() for k, _ in parse_qsl(parts.query, keep_blank_values=True) if k})
+                suffix = f"?{'&'.join(qkeys)}" if qkeys else ""
+                return f"{path}{suffix}"
+            except ValueError:
+                pass
+        loc_norm = _UUID_SEG_RE.sub("{uuid}", loc)
+        loc_norm = _NUMERIC_SEG_RE.sub("{id}", loc_norm)
+        return re.sub(r"\s+", " ", loc_norm).strip().lower()
+    return re.sub(r"\s+", " ", (title or "").strip().lower())
+
+
+def compute_canonical_fingerprint(
+    *,
+    target: str,
+    cwe: str | None,
+    category: str,
+    title: str,
+    affected: list[str] | tuple[str, ...] | None = None,
+    scan_target: str | None = None,
+) -> str:
+    """计算跨扫描规范漏洞指纹（P0-4，64 位 SHA-256 十六进制）。"""
+    import hashlib
+
+    norm_scan_target = _normalize_fingerprint_target(scan_target or target)
+    norm_target = _normalize_fingerprint_target(target)
+    norm_cwe = (cwe or "").strip().upper() or f"CAT:{(category or 'unknown').strip().lower()}"
+    norm_loc = _normalize_fingerprint_location(affected, title)
+    raw = f"{norm_scan_target}|{norm_target}|{norm_cwe}|{norm_loc}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def backfill_fingerprints(db: Session) -> int:
+    """启动自愈：为历史缺失 `canonical_fingerprint` 的漏洞补齐规范指纹。"""
+    rows = list(
+        db.execute(
+            select(Finding).where(Finding.canonical_fingerprint.is_(None)).limit(5000)
+        ).scalars()
+    )
+    if not rows:
+        return 0
+    scan_ids = {r.scan_id for r in rows if r.scan_id}
+    scan_targets = {
+        s_id: s_target
+        for s_id, s_target in db.execute(
+            select(Scan.id, Scan.target).where(Scan.id.in_(scan_ids))
+        ).all()
+    }
+    for row in rows:
+        row.canonical_fingerprint = compute_canonical_fingerprint(
+            target=row.target,
+            cwe=row.cwe,
+            category=row.category,
+            title=row.title,
+            affected=row.detail_affected,
+            scan_target=scan_targets.get(row.scan_id, row.target),
+        )
+        if row.last_seen_at is None:
+            row.last_seen_at = row.discovered_at
+        if row.last_seen_scan_id is None:
+            row.last_seen_scan_id = row.scan_id
+    db.commit()
+    return len(rows)
+
+
 def import_from_run(db: Session, scan: Scan) -> ImportResult:
     """把外部工具的漏洞记录导进本地库。
 
-    **幂等**：靠 `(scan_id, source_ref)` 的部分唯一索引。
-    重复导入时更新既有记录的**证据相关字段**（外部工具可能补写了
-    `fix_verification` 之类），但**绝不动 `status`** ——
-    那是人流转出来的，机器不能覆盖人的判断。
+    **双层幂等与去重**：
+    1. 同扫描幂等：靠 `(scan_id, source_ref)` 部分唯一索引；
+    2. 跨扫描去重（P0-4）：靠 `canonical_fingerprint` 合并不同扫描中重复发现的同一漏洞，
+       累计 `seen_count`、更新 `last_seen_at`，并在曾标记 `fixed`/`closed` 的漏洞复发时
+       自动退回 `confirmed` 并记录时间线；绝不覆盖其他人工流转状态。
 
     返回 `(新建, 更新, 跳过)`，给日志与验收用。
     """
@@ -133,6 +240,7 @@ def import_from_run(db: Session, scan: Scan) -> ImportResult:
     parsed = strix_vulns.parse(records, default_target=scan.target)
     created = updated = skipped = 0
     created_ids: list[str] = []
+    touched_findings: list[Finding] = []
     created_max_severity: str | None = None
 
     for item in parsed:
@@ -142,60 +250,125 @@ def import_from_run(db: Session, scan: Scan) -> ImportResult:
             )
         ).scalar_one_or_none()
 
-        if existing is None:
-            finding = _new_finding(scan, item)
-            db.add(finding)
-            db.flush()
-            created_ids.append(finding.id)
+        if existing is not None:
+            changed = _refresh_evidence(existing, item)
+            updated += 1 if changed else 0
+            skipped += 0 if changed else 1
+            continue
+
+        fp = compute_canonical_fingerprint(
+            target=item.target or scan.target,
+            cwe=item.cwe,
+            category=item.category,
+            title=item.title,
+            affected=item.affected,
+            scan_target=scan.target,
+        )
+        # P0-4：跨扫描去重（仅匹配其他扫描的未软删记录，不影响同扫描多条测试/不同 source_ref）。
+        cross_existing = db.execute(
+            select(Finding)
+            .where(
+                Finding.scan_id != scan.id,
+                Finding.deleted_at.is_(None),
+                Finding.canonical_fingerprint == fp,
+            )
+            .order_by(Finding.updated_at.desc())
+            .limit(1)
+        ).scalar_one_or_none()
+
+        if cross_existing is not None:
+            changed = _refresh_evidence(cross_existing, item)
+            if cross_existing.last_seen_scan_id != scan.id:
+                cross_existing.last_seen_scan_id = scan.id
+                cross_existing.seen_count = (cross_existing.seen_count or 1) + 1
+                cross_existing.last_seen_at = item.discovered_at
+                if cross_existing.status in (
+                    FindingStatus.FIXED.value,
+                    FindingStatus.CLOSED.value,
+                ):
+                    old_status = cross_existing.status
+                    cross_existing.status = FindingStatus.CONFIRMED.value
+                    _add_timeline(
+                        db,
+                        cross_existing,
+                        actor=TimelineActor.AGENT.value,
+                        kind=TimelineKind.STATUS_CHANGED.value,
+                        summary=(
+                            f"跨扫描检测到漏洞复发（扫描 {scan.id}，累计第 {cross_existing.seen_count} 次），"
+                            f"自动从 {old_status} 退回已确认"
+                        ),
+                        from_status=old_status,
+                        to_status=FindingStatus.CONFIRMED.value,
+                        at=item.discovered_at,
+                    )
+                else:
+                    _add_timeline(
+                        db,
+                        cross_existing,
+                        actor=TimelineActor.AGENT.value,
+                        kind=TimelineKind.DETECTED.value,
+                        summary=(
+                            f"跨扫描复现（扫描 {scan.id}，累计第 {cross_existing.seen_count} 次检出）"
+                        ),
+                        at=item.discovered_at,
+                    )
+                touched_findings.append(cross_existing)
+                changed = True
+            updated += 1 if changed else 0
+            skipped += 0 if changed else 1
+            continue
+
+        finding = _new_finding(scan, item, fingerprint=fp)
+        db.add(finding)
+        db.flush()
+        created_ids.append(finding.id)
+        touched_findings.append(finding)
+        _add_timeline(
+            db,
+            finding,
+            actor=TimelineActor.AGENT.value,
+            kind=TimelineKind.DETECTED.value,
+            summary=f"扫描发现：{item.title}",
+            at=item.discovered_at,
+        )
+        # 有 PoC 就补一条时间线 —— 它让"什么时候拿到脚本的"可追溯，
+        # 而不是只能从现在有没有脚本来推断。
+        if item.poc_code:
             _add_timeline(
                 db,
                 finding,
                 actor=TimelineActor.AGENT.value,
-                kind=TimelineKind.DETECTED.value,
-                summary=f"扫描发现：{item.title}",
+                kind=TimelineKind.POC_GENERATED.value,
+                summary=f"生成了 {item.poc_language or '一段'} 验证脚本",
                 at=item.discovered_at,
             )
-            # 有 PoC 就补一条时间线 —— 它让"什么时候拿到脚本的"可追溯，
-            # 而不是只能从现在有没有脚本来推断。
-            if item.poc_code:
-                _add_timeline(
-                    db,
-                    finding,
-                    actor=TimelineActor.AGENT.value,
-                    kind=TimelineKind.POC_GENERATED.value,
-                    summary=f"生成了 {item.poc_language or '一段'} 验证脚本",
-                    at=item.discovered_at,
-                )
-            if item.verification == Verification.VERIFIED.value:
-                _add_timeline(
-                    db,
-                    finding,
-                    actor=TimelineActor.AGENT.value,
-                    kind=TimelineKind.VERIFIED.value,
-                    summary="agent 标注为高置信度（已验证）",
-                    at=item.discovered_at,
-                )
-            created += 1
-            # ★ 顺手记下本轮新建记录里最高的那一档（见 `ImportResult.created_max_severity`）。
-            #   比较用 `vocab.SEVERITY_RANK` —— 字符串序是 c/h/i/l/m，直接比大小
-            #   会把 `high` 判成比 `medium` 大，那是错的。
-            if created_max_severity is None or SEVERITY_RANK.get(
-                item.severity, 0
-            ) > SEVERITY_RANK.get(created_max_severity, 0):
-                created_max_severity = item.severity
-        else:
-            changed = _refresh_evidence(existing, item)
-            updated += 1 if changed else 0
-            skipped += 0 if changed else 1
+        if item.verification == Verification.VERIFIED.value:
+            _add_timeline(
+                db,
+                finding,
+                actor=TimelineActor.AGENT.value,
+                kind=TimelineKind.VERIFIED.value,
+                summary="agent 标注为高置信度（已验证）",
+                at=item.discovered_at,
+            )
+        created += 1
+        # ★ 顺手记下本轮新建记录里最高的那一档（见 `ImportResult.created_max_severity`）。
+        #   比较用 `vocab.SEVERITY_RANK` —— 字符串序是 c/h/i/l/m，直接比大小
+        #   会把 `high` 判成比 `medium` 大，那是错的。
+        if created_max_severity is None or SEVERITY_RANK.get(
+            item.severity, 0
+        ) > SEVERITY_RANK.get(created_max_severity, 0):
+            created_max_severity = item.severity
 
     if created or updated:
-        # SLA 到期时刻要在**导入时**算好（任务 10 P3）。
-        # 它是冗余列，不在那时算的话要到第一次改状态才出现 ——
-        # 而"刚导入的高危漏洞没有到期时间"恰恰是最需要它的时候。
+        # SLA 到期时刻要在**导入时**算好（任务 10 P3），包含本扫描新建与跨扫描重开条目。
         new_findings = list(
             db.execute(select(Finding).where(Finding.scan_id == scan.id)).scalars()
         )
-        refresh_sla(db, new_findings)
+        by_id = {f.id: f for f in new_findings}
+        for f in touched_findings:
+            by_id[f.id] = f
+        refresh_sla(db, list(by_id.values()))
         db.commit()
         logger.info(
             "扫描 %s 导入了漏洞：新建 %d 条，更新 %d 条，未变 %d 条",
@@ -213,14 +386,31 @@ def import_from_run(db: Session, scan: Scan) -> ImportResult:
     )
 
 
-def _new_finding(scan: Scan, item: strix_vulns.ParsedFinding) -> Finding:
+def _new_finding(
+    scan: Scan,
+    item: strix_vulns.ParsedFinding,
+    *,
+    fingerprint: str | None = None,
+) -> Finding:
     # ★ `status` 一律 `new`：外部工具不产生人的判断。
     #   `verification` 来自 strix 的 confidence —— 那是**证据强度**轴，
     #   由 agent 产出，与处置状态是两件事（契约 §2.2）。
+    fp = fingerprint or compute_canonical_fingerprint(
+        target=item.target or scan.target,
+        cwe=item.cwe,
+        category=item.category,
+        title=item.title,
+        affected=item.affected,
+        scan_target=scan.target,
+    )
     return Finding(
         id=new_id("finding"),
         scan_id=scan.id,
         source_ref=item.source_ref,
+        canonical_fingerprint=fp,
+        seen_count=1,
+        last_seen_at=item.discovered_at,
+        last_seen_scan_id=scan.id,
         severity=item.severity,
         category=item.category,
         title=item.title[:300],

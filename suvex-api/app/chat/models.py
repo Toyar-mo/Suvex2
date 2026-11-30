@@ -704,6 +704,33 @@ class ChatCompaction(Base):
         return f"<ChatCompaction {self.session_id!r} keep={self.first_kept_seq}>"
 
 
+class SandboxInstance(Base):
+    """P0-5：沙箱容器持久化生命周期账本。
+
+    替代仅存于单进程内存 `_SANDBOXES` 的容器追踪，防止服务重启或异常退出后
+    遗留孤儿容器失联，同时为系统遥测与未来多 worker 扩展提供统一真相源。
+    """
+
+    __tablename__ = "sandbox_instances"
+    __table_args__ = (
+        Index("ix_sandbox_instances_status", "status"),
+        Index("ix_sandbox_instances_session_id", "session_id"),
+    )
+
+    container_name: Mapped[str] = mapped_column(String(96), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default="chat", server_default="chat")
+    session_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    image: Mapped[str] = mapped_column(String(128), nullable=False, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="running", server_default="running")
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=now_utc)
+    last_used_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=now_utc)
+    reaped_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    reap_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    def __repr__(self) -> str:  # pragma: no cover - 调试用
+        return f"<SandboxInstance {self.container_name!r} status={self.status!r}>"
+
+
 __all__ = [
     "APPROVAL_STATUSES",
     "CHAT_PERSONAS",
@@ -719,4 +746,5 @@ __all__ = [
     "ChatSession",
     "ChatTodo",
     "ChatTurnRun",
+    "SandboxInstance",
 ]

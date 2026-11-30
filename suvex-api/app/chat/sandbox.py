@@ -295,6 +295,106 @@ def _new_sandbox(session: ChatSession) -> Any:
     )
 
 
+def _ledger_record_start(
+    container_name: str,
+    *,
+    session_id: str | None = None,
+    image: str = "",
+    kind: str = "chat",
+) -> None:
+    """P0-5：最佳努力把启动的沙箱写入持久化账本（DB 未初始化或测试替身时不阻断）。"""
+    if not container_name:
+        return
+    try:
+        from app.chat.models import SandboxInstance
+        from app.core.db import session_scope
+        from app.core.timeutil import now_utc
+
+        now = now_utc()
+        with session_scope() as db:
+            row = db.get(SandboxInstance, container_name)
+            if row is None:
+                db.add(
+                    SandboxInstance(
+                        container_name=container_name[:96],
+                        kind=kind[:16],
+                        session_id=session_id[:64] if session_id else None,
+                        image=(image or "")[:128],
+                        status="running",
+                        created_at=now,
+                        last_used_at=now,
+                    )
+                )
+            else:
+                row.status = "running"
+                row.last_used_at = now
+                row.reaped_at = None
+                row.reap_reason = None
+    except Exception:  # noqa: BLE001 - 账本落库失败不阻断沙箱启动
+        _log.debug("记录沙箱启动账本失败（已忽略）：%s", container_name, exc_info=True)
+
+
+def _ledger_mark_reaped(container_name: str, *, reason: str) -> None:
+    """P0-5：最佳努力标记容器已被回收销毁。"""
+    if not container_name:
+        return
+    try:
+        from app.chat.models import SandboxInstance
+        from app.core.db import session_scope
+        from app.core.timeutil import now_utc
+
+        with session_scope() as db:
+            row = db.get(SandboxInstance, container_name)
+            if row is not None and row.status != "reaped":
+                row.status = "reaped"
+                row.reaped_at = now_utc()
+                row.reap_reason = (reason or "reaped")[:64]
+    except Exception:  # noqa: BLE001
+        _log.debug("标记沙箱回收账本失败（已忽略）：%s", container_name, exc_info=True)
+
+
+def reconcile_sandbox_ledger() -> int:
+    """P0-5：启动自愈对账——检查账本里仍标 `running` 的历史容器并强制回收/归档。"""
+    import subprocess
+
+    try:
+        from sqlalchemy import select
+
+        from app.chat.models import SandboxInstance
+        from app.core.db import session_scope
+        from app.core.timeutil import now_utc
+
+        with session_scope() as db:
+            rows = list(
+                db.execute(
+                    select(SandboxInstance).where(SandboxInstance.status == "running")
+                ).scalars()
+            )
+            if not rows:
+                return 0
+            reconciled = 0
+            now = now_utc()
+            for row in rows:
+                try:
+                    subprocess.run(
+                        ["docker", "rm", "-f", row.container_name],
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                        check=False,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+                row.status = "reaped"
+                row.reaped_at = now
+                row.reap_reason = "startup_reconcile"
+                reconciled += 1
+            return reconciled
+    except Exception:  # noqa: BLE001
+        _log.warning("启动对账沙箱账本失败（不影响启动）", exc_info=True)
+        return 0
+
+
 def _probe_container_alive(sandbox: Any) -> bool:
     """快速探测缓存中的沙箱容器是否仍在运行（OOM/外部停止时自动自愈）。"""
     import subprocess
@@ -378,6 +478,12 @@ def get_sandbox(session: ChatSession) -> Any:
         with _LOCK:
             _SANDBOXES[session.id] = entry
             _STARTING.pop(session.id, None)
+        _ledger_record_start(
+            getattr(sandbox, "name", ""),
+            session_id=session.id,
+            image=getattr(sandbox, "image", ""),
+            kind="chat",
+        )
         _log.info("对话沙箱已就绪：session=%s container=%s", session.id, sandbox.name)
         return sandbox
 
@@ -487,6 +593,8 @@ def drop_sandbox(session_id: str) -> None:
         entry.sandbox.destroy()
     except Exception:  # noqa: BLE001 - 销毁失败不该让删会话这个动作失败
         _log.warning("销毁对话沙箱 %s 时出错", session_id, exc_info=True)
+    finally:
+        _ledger_mark_reaped(getattr(entry.sandbox, "name", ""), reason="drop_sandbox")
 
 
 def drop_all_sandboxes() -> int:
@@ -500,6 +608,8 @@ def drop_all_sandboxes() -> int:
             entry.sandbox.destroy()
         except Exception:  # noqa: BLE001
             _log.warning("销毁对话沙箱 %s 时出错", session_id, exc_info=True)
+        finally:
+            _ledger_mark_reaped(getattr(entry.sandbox, "name", ""), reason="drop_all")
     return len(items)
 
 
@@ -577,6 +687,8 @@ def reap_idle_sandboxes(idle_seconds: float | None = None) -> int:
                 entry.sandbox.name,
                 now - entry.last_used,
             )
+        finally:
+            _ledger_mark_reaped(getattr(entry.sandbox, "name", ""), reason="idle_reap")
     return len(victims)
 
 
@@ -811,17 +923,25 @@ async def _tool_browser(
     """在对话沙箱里操作浏览器（agent-browser）。
 
     v1.92 起支持流式：`agent-browser` 的原始输出边跑边推给界面。
-    目标守卫只守 `open`（其余子命令操作已打开的页面）。
+    P0-2 起对任意携带 `url` 的子命令以及 `eval`/`js`/`script` 中的目标均执行 Scope 守卫。
     """
     from app.chat import scope as chat_scope
     from app.kernel import browser as browser_mod
 
-    if str(args.get("command") or "").strip().lower() == "open":
-        url = str(args.get("url") or "").strip()
-        if url:
-            blocked = chat_scope.reject_reason(ctx, text=url, tool="browser")
-            if blocked:
-                return blocked
+    cmd = str(args.get("command") or "").strip().lower()
+    scope_texts: list[str] = []
+    raw_url = str(args.get("url") or "").strip()
+    if raw_url:
+        scope_texts.append(raw_url)
+    if cmd in ("eval", "evaluate", "js", "script"):
+        for key in ("script", "code", "expression", "js", "value", "text"):
+            val = str(args.get(key) or "").strip()
+            if val:
+                scope_texts.append(val)
+    for snippet in scope_texts:
+        blocked = chat_scope.reject_reason(ctx, text=snippet, tool="browser")
+        if blocked:
+            return blocked
 
     try:
         sandbox = await asyncio.to_thread(get_sandbox, ctx.session)

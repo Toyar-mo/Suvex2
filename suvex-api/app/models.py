@@ -23,7 +23,7 @@ from app.auth.models import AdminAccount, ApiToken, AuthSession  # noqa: F401
 
 # ★ v0.93：对话页。漏了这一行，`alembic revision --autogenerate` 会生成
 # 一个"把 chat_sessions / chat_messages 删掉"的迁移 —— 见本文件开头那段。
-from app.chat.models import ChatMessage, ChatSession  # noqa: F401
+from app.chat.models import ChatMessage, ChatSession, SandboxInstance  # noqa: F401
 from app.events.models import ActivityEvent, Agent  # noqa: F401
 from app.facts.models import ScanFact  # noqa: F401
 from app.findings.models import Finding, FindingTimelineEntry  # noqa: F401
@@ -61,6 +61,7 @@ __all__ = [
     # ★ v0.93：对话页（会话 + 消息）
     "ChatSession",
     "ChatMessage",
+    "SandboxInstance",
     "Finding",
     "FindingTimelineEntry",
     # ★ v0.79：扫描过程的项目黑板（跨轮次、跨扫描的认知）

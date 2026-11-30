@@ -116,7 +116,28 @@ def level_for_evidence_kind(kind: object) -> str:
     return EVIDENCE_KIND_TO_LEVEL.get(kind.strip().lower(), DEFAULT_LEVEL)
 
 
-def level_for(record: dict[str, Any]) -> str:
+def has_deterministic_attestation(record: dict[str, Any]) -> bool:
+    """判断一条记录是否具备服务端确定性验证器签章或明确人工复核确认（P0-4）。
+
+    模型自身填写的 `evidence_kind`（如自称 `cross_identity` / `out_of_band`）
+    属于自述声明，不算确定性签章；只有代码层验证器真实跑通（`server_verified=True` /
+    `attestation_sig` 非空）或明确人工复核（`verified_by in ("human", "validator")`）
+    才满足确定性 L2 准入条件。
+    """
+    if not isinstance(record, dict):
+        return False
+    if record.get("server_verified") is True:
+        return True
+    sig = record.get("attestation_sig")
+    if isinstance(sig, str) and sig.strip():
+        return True
+    verified_by = str(record.get("verified_by") or "").strip().lower()
+    if verified_by in ("validator", "human"):
+        return True
+    return False
+
+
+def level_for(record: dict[str, Any], *, require_attestation: bool = False) -> str:
     """算一条记录的信任级别。
 
     优先级：
@@ -126,11 +147,18 @@ def level_for(record: dict[str, Any]) -> str:
 
     显式 `trust_level` 优先是为了让"人工复核后升级"成为可能——
     人在界面上确认过，就是比模型自述更硬。
+
+    当 `require_attestation=True`（P0-4 生产入库门禁）时，未通过确定性
+    验证器签章或人工复核的 L2 声明会被上限压回 `L1`。
     """
     explicit = record.get("trust_level")
     if isinstance(explicit, str) and explicit.strip().upper() in TRUST_RANK:
-        return explicit.strip().upper()
-    return level_for_evidence_kind(record.get("evidence_kind"))
+        level = explicit.strip().upper()
+    else:
+        level = level_for_evidence_kind(record.get("evidence_kind"))
+    if require_attestation and level == "L2" and not has_deterministic_attestation(record):
+        return "L1"
+    return level
 
 
 def verification_for_level(level: str) -> str:
