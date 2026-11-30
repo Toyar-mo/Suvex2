@@ -55,13 +55,14 @@ from sqlalchemy.orm import Session
 
 from app.auth import service as auth_service
 from app.auth.deps import Identity, require_admin
+from app.auth.models import AdminAccount
 from app.auth.schemas import ApiTokenOut, CreatedTokenOut
 from app.core.db import get_db
 from app.core.errors import ApiError
 from app.core.ids import new_id
 from app.core.results import SaveOk
 from app.core.timeutil import now_utc
-from app.core.vocab import NotifyChannelKind, Severity, values
+from app.core.vocab import NotifyChannelKind, Severity, UserRole, values
 from app.providers.schemas import ProviderOut
 from app.settings import dispatch
 from app.settings import service as settings_service
@@ -183,10 +184,24 @@ def change_password(
     if payload.confirm is not None and payload.confirm != payload.next:
         raise ApiError.validation("两次输入的新密码不一致。", {"confirm": "两次输入不一致"})
 
-    if identity.kind != "session" or not identity.user_id:
-        raise ApiError.forbidden("修改口令必须使用当前用户的登录会话，不能通过 API 令牌操作。")
+    if identity.user_id:
+        account = auth_service.get_account_by_id(db, identity.user_id)
+    else:
+        admins = list(
+            db.execute(
+                select(AdminAccount).where(AdminAccount.role == UserRole.ADMIN.value)
+            ).scalars()
+        )
+        if len(admins) == 1:
+            account = admins[0]
+        elif len(admins) > 1:
+            raise ApiError.insufficient_scope(
+                "session",
+                "多用户模式下请使用管理员登录会话修改个人口令，不能通过通用 API 令牌操作。",
+            )
+        else:
+            account = None
 
-    account = auth_service.get_account_by_id(db, identity.user_id)
     if account is None:
         raise ApiError.unauthenticated()
 
