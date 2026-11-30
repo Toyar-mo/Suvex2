@@ -1,0 +1,61 @@
+# Changelog
+
+所有 Suvex 2 重要功能演进、安全加固与缺陷修复记录均归档于此。
+
+---
+
+## [2.1.2] - 2026-11-30
+
+### Security（安全加固）
+- **多智能体作战图防越权（IDOR 修复）**：`POST /agent-tasks/{task_id}/intents/{intent_id}/finish`、`goals/{goal_id}/prove` 与 `intents/{intent_id}/cancel` 强制校验目标/意图归属 `row.task_id == task_id`，阻断跨任务与跨用户越权修改。
+- **对话快捷终端出站守卫闭环**：`POST /chat/sessions/{session_id}/sandbox/exec` 补齐 `SUPEX_CHAT_SHELL_SCOPE_GUARD` 文本目标检查与 `DOCKER-USER` iptables 出站规则，消除相对 `run_shell` 的守卫绕过。
+- **管理员修改口令按会话身份隔离**：`POST /settings/password` 改为按当前登录会话 `identity.user_id` 精确定位本人账号，多管理员场景下拒绝通用 Bearer API 令牌改密（兼容单管理员令牌自动化调用），防止误改 `LIMIT 1` 账号。
+- **扫描重跑授权显式确认**：`ScansPage` 单条与批量重跑改为弹出 `SCAN_AUTH_STATEMENT` 勾选确认弹窗，不再静默构造 `authorization.confirmed = true`。
+- **凭据库明文生命周期保护**：`CredentialsPage` 揭示的明文凭据增加 60 秒自动隐藏、页面切后台自动清除，以及刷新/删除时立即清理内存状态。
+
+### Fixed（全页面缺陷与前后端契约修复）
+- **对话工作台 (`ChatPage` & 聊天子组件)**：
+  - 修复空会话首条消息在 `activeId` 从 `null` 切换至新建 ID 时触发自中断 SSE 流的问题。
+  - 修复工作区删除文件与附件上传建会话的未捕获异常；移除 `loadSessions` 对 `searchParams` 的多余依赖；为 20 秒 `pollChatLive` 长轮询透传 `AbortSignal`。
+  - 修复 `ChallengeCockpit` 同题状态更新误清空草稿与关闭题解弹窗、修复 `SessionRail` 归档项目最后一个会话导致项目过滤栏卡空、修复 `SessionSettingsModal` MCP 探测切会话竞态。
+- **作战编排图 (`MissionsPage` & `agents/graph_router`)**：
+  - 对齐后端目标状态（`open` / `met` / `abandoned`）与意图结项枚举（`done` / `exhausted` / `blocked` / `stopped`，仅 `running` 可手动结项）。
+  - 作战报告弹窗改用 `<MarkdownView>` 渲染 Markdown 正文（修复原先 `JSON.stringify` 转义显示）。
+  - 修复新建仅含 `objective` 的任务点「启动自主编排」静默不触发后台规划的问题，并补充切任务清理关联目标与加载序号保护。
+- **扫描任务 (`ScansPage`)**：
+  - 限制线索注入仅对 `running` 扫描开放；`artifact` 纯附件扫描自动清空并禁用目标地址输入；修复 `?id=` 详情抽屉关闭后 12 秒自动弹回与状态冻结；CTF2 壳扫描「终止」正确路由至 `cancelChallenge`；批量重跑如实汇报失败计数。
+- **智能体活动 (`ActivityPage` & `events/router`)**：
+  - 修复「任务详情」跳 `/scans/:id` 404 回首页（改为 `/scans?id=`）；修复选择「全局事件流」回弹无法选中；修复「全部展开/收起」遇到无 `detail` 事件卡死；后端修复 SSE 断线重连 `Last-Event-ID` 优先级倒置。
+- **漏洞发现 (`FindingsPage` & `findings/router`)**：
+  - 补齐 `retesting`（复测中）状态并按后端 `FINDING_STATUS_TRANSITIONS` 禁用非法流转；批量操作栏补充备注框并在标为「误报」时校验必填理由；修正导出按钮为 `CSV` 且 CSV/SARIF 均携带 `q` 检索词；修复分组视图目标错配与检索竞态；后端补传 `limit` 参数。
+- **总览 / 资产 / 报告 / 凭据 / 文件**：
+  - `OverviewPage`：20 秒轮询改为合并而非覆盖实时 SSE 事件流，补齐异常捕获，运行中扫描数改用 `queue.running`。
+  - `AssetsPage`：拓扑节点按 `factKey` 去重防坐标重叠；无拓扑数据时不再误落回覆盖度视图。
+  - `ReportsPage`：为 PDF 报告补充「打印 / 另存为 PDF」入口与证据/PoC/修复建议渲染；修复选扫描触发整页重载、空范围提交及预览报错卡骨架屏。
+  - `CredentialsPage`：凭据类型下拉对齐后端合法枚举（`password` / `hash` / `ticket` / `key`），剪贴板复制兼容非 HTTPS 环境。
+  - `FilesPage`：检索请求增加单调序号防乱序覆盖。
+- **CTF / 应急响应 / 定时复查 / 工具 / 技能 / 角色 / 设置**：
+  - `CtfPage` & `ctf_race/manager`：过滤已解绑账号、清理 2.5s 延时刷新并加序号保护、切赛事清空勾选；后端修复启动多模型赛跑瞬间返回 `running: false`。
+  - `IrPage`：修复运行中状态判断（覆盖 `environment_ready`/`submitting`）、恢复报错提示、补齐 `ir-*` 分类识别。
+  - `SchedulesPage` & `schedules/router`：修复 `POST /schedules` 不识别默认 `providerId: "auto"` 导致 400。
+  - `ToolsPage`：新增 `mcpLoaded` 保护闸，避免 `getMcpServers()` 失败置空后保存覆盖清空全部既有 MCP 与凭据。
+  - `SkillsPage` & `AgentsPage`：内置只读技能与内置角色隐藏必然 400 的编辑/启停按钮；修复 `SkillsPage` 切换技能重复全量重载；后端修复 `PATCH /agents/{id}` 丢弃 `mcpServers`。
+  - `SettingsPage` & `auth/service` & `chat/router`：沙箱内存下限修正为 `512 MB`；令牌复制兼容非 HTTPS；修复后端 4 处 `ApiError.validation(dict)` 误序列化问题与 API 令牌查询审批归属问题。
+- **共享组件**：修复 `MarkdownView` 向 DOM `<code>` 泄漏 `node="[object Object]"`；`CommandPalette` 补齐中文输入法 `e.isComposing` 守卫。
+
+---
+
+## [2.1.1] - 2026-11-26
+
+### Added（能力补齐与交互体验升级）
+- **全新操作审计日志页 (`/audit`)**：接入 `GET /audit` 与 `GET /audit/export`，支持按动作类型、操作者、时间窗口筛选、游标分页、展开结构化 JSON 详情及导出 CSV / JSONL。
+- **系统设置页补齐**：新增「按扫描目标模型路由（`model-routes`）」与「LLM 重试与熔断策略（`llm-retry`）」配置面板，并修复后端 `PUT /settings/llm-retry` 字段映射 500 缺陷。
+- **CTF 夺旗页策略与靶机控制**：新增「解题策略」弹窗（`safe`/`auto` 提交模式、并发/回合/墙钟/换模/场景包开关）与题目卡片「释放靶机」操作。
+- **对话工作区直接上传 & 作战意图结项**：工作区抽屉支持多文件直接上传至 `/work/persist/uploads/`；总览 Token 趋势图扩展至 `7 / 30 / 90` 天窗口；作战编排图支持手动结束行动意图。
+
+### Fixed（核心引擎与会话可靠性）
+- **对话抢占式即时停止**：实现跨线程事件唤醒、TTFT/思考流中断、沙箱进程组 `SIGTERM → SIGKILL` 清理与 MCP/HTTP 工具取消。
+- **对话防中途静默断流**：增强等待/进度类短旁白识别与结构化兜底续推机制，工具真实执行后重置连续催促计数。
+- **彻底消除跨会话串台**：为会话详情加载、流式缓冲、RAF 队列、工作区与题板驾驶舱引入会话绑定与单调序号校验。
+- **左侧会话栏实时运行态**：新增「运行中」筛选胶囊、脉冲指示灯与 5 秒可见性感知自动刷新。
+- **系统设置深度自检与 CTF2 僵尸扫描修复**：修复深度健康自检状态判断与 Docker 实时探针；修复 `ALREADY_SOLVED` / `build_spec` 提前退出导致壳扫描长期滞留运行中的问题。
