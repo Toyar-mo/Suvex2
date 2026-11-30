@@ -17,6 +17,7 @@ import { formatRelativeTime, SCAN_STATUS_META } from '@/lib/format'
 import type {
   AssetListOut,
   AssetOut,
+  AttackGraphOut,
   CoverageOut,
   HoneypotScoreOut,
   SurfaceMapOut,
@@ -171,9 +172,11 @@ export function AssetsPage() {
   const [filterMode, setFilterMode] = useState<'all' | 'high' | 'unverified'>('all')
 
   const [selectedAsset, setSelectedAsset] = useState<AssetOut | null>(null)
-  const [drawerTab, setDrawerTab] = useState<'coverage' | 'surface'>('coverage')
+  const [drawerTab, setDrawerTab] = useState<'coverage' | 'surface' | 'attackGraph'>('coverage')
   const [coverage, setCoverage] = useState<CoverageOut | null>(null)
   const [surface, setSurface] = useState<SurfaceMapOut | null>(null)
+  const [attackGraph, setAttackGraph] = useState<AttackGraphOut | null>(null)
+  const [syncingGraph, setSyncingGraph] = useState(false)
   const [loadingCov, setLoadingCov] = useState(false)
 
   // Honeypot risk check modal
@@ -205,18 +208,39 @@ export function AssetsPage() {
     setDrawerTab('coverage')
     setCoverage(null)
     setSurface(null)
+    setAttackGraph(null)
     setLoadingCov(true)
     try {
-      const [cov, surf] = await Promise.all([
+      const [cov, surf, ag] = await Promise.all([
         api.getAssetCoverage(asset.target),
         api.getAssetSurface(asset.target).catch(() => null),
+        api.getAttackGraph(asset.target).catch(() => null),
       ])
       setCoverage(cov)
       setSurface(surf)
+      setAttackGraph(ag)
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '加载资产覆盖度失败', 'error')
     } finally {
       setLoadingCov(false)
+    }
+  }
+
+  const handleSyncAttackGraph = async () => {
+    if (!selectedAsset) return
+    setSyncingGraph(true)
+    try {
+      const res = await api.syncAttackGraph(selectedAsset.target)
+      const ag = await api.getAttackGraph(selectedAsset.target)
+      setAttackGraph(ag)
+      push(
+        `已同步 ${res.nodesUpserted} 个节点 / ${res.edgesUpserted} 条边，发现 ${res.totalPaths} 条攻击路径`,
+        'success',
+      )
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '同步主动攻击图谱失败', 'error')
+    } finally {
+      setSyncingGraph(false)
     }
   }
 
@@ -448,12 +472,80 @@ export function AssetsPage() {
             <Network className="h-3.5 w-3.5" />
             攻击面拓扑 ({surface?.nodes.length ?? 0})
           </button>
+          <button
+            type="button"
+            onClick={() => setDrawerTab('attackGraph')}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium',
+              drawerTab === 'attackGraph'
+                ? 'bg-ink text-canvas'
+                : 'border border-line bg-surface text-ink-secondary',
+            )}
+          >
+            <ShieldAlert className="h-3.5 w-3.5" />
+            攻击链与咽喉点 ({attackGraph?.chokePoints.length ?? 0})
+          </button>
         </div>
 
         {loadingCov ? (
           <div className="space-y-3">
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-28 w-full" />
+          </div>
+        ) : drawerTab === 'attackGraph' ? (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-subtle/40 px-3 py-2.5 text-xs">
+              <div>
+                <p className="font-semibold text-ink">PostgreSQL 原生递归 CTE 咽喉点推理</p>
+                <p className="mt-0.5 text-[11px] text-ink-muted">
+                  自动聚合黑板事实、凭据台账（仅元数据）与实证漏洞，计算单点修复收益最大的咽喉节点。
+                </p>
+              </div>
+              <Button size="sm" variant="accent" loading={syncingGraph} onClick={() => void handleSyncAttackGraph()}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                同步图谱
+              </Button>
+            </div>
+
+            {attackGraph && attackGraph.chokePoints.length > 0 ? (
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-semibold text-ink">
+                  Top 咽喉修复点（Choke Points · 共 {attackGraph.paths.length} 条入口→皇冠路径）
+                </h3>
+                {attackGraph.chokePoints.map((cp) => (
+                  <Card key={cp.nodeId} className="space-y-1.5 p-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-ink">{cp.label}</span>
+                      <Badge className="border-accent/30 bg-accent-soft text-accent-ink">
+                        阻断 {Math.round(cp.reductionRatio * 100)}% ({cp.pathsCovered}/{cp.totalPaths})
+                      </Badge>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle">
+                      <div
+                        className="h-full rounded-full bg-accent"
+                        style={{ width: `${Math.min(100, Math.round(cp.reductionRatio * 100))}%` }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-ink-secondary">{cp.recommendation}</p>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-lg border border-dashed border-line p-6 text-center text-xs text-ink-muted">
+                尚未形成入口到高危影响节点的攻击路径，点击右上角「同步图谱」自动从黑板与漏洞聚合建图。
+              </p>
+            )}
+
+            {attackGraph && attackGraph.paths.length > 0 && (
+              <div className="space-y-1.5">
+                <h3 className="text-xs font-semibold text-ink">已推演攻击链（前 6 条）</h3>
+                {attackGraph.paths.slice(0, 6).map((p, i) => (
+                  <div key={i} className="rounded-lg border border-line bg-surface p-2.5 font-mono text-[11px] text-ink-secondary">
+                    {p.labels.join(' → ')}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ) : drawerTab === 'surface' ? (
           surface ? (

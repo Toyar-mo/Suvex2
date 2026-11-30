@@ -26,10 +26,13 @@ import type {
   FindingSummaryOut,
   MissionGraphOut,
   MissionTaskOut,
+  ModelRoiSummaryOut,
+  PlaybookRecallOut,
+  PrDiffAnalyzeOut,
   ProofVerifyOut,
   ScanOut,
 } from '@/types/api'
-import { Badge, Button, Card, Input, PageHeader } from '@/components/ui/primitives'
+import { Badge, Button, Card, Input, PageHeader, Textarea } from '@/components/ui/primitives'
 
 const AUTONOMY_OPTIONS: Array<{
   id: AutonomyLevel
@@ -46,7 +49,7 @@ export function EngagementWorkspacePage() {
   const navigate = useNavigate()
   const { push } = useToast()
 
-  const [tab, setTab] = useState<'steer' | 'dag' | 'findings' | 'sandbox'>('steer')
+  const [tab, setTab] = useState<'steer' | 'dag' | 'findings' | 'sandbox' | 'intel'>('steer')
   const [loading, setLoading] = useState(true)
   const [sessions, setSessions] = useState<ChatSessionOut[]>([])
   const [missions, setMissions] = useState<MissionTaskOut[]>([])
@@ -77,19 +80,32 @@ export function EngagementWorkspacePage() {
   const [quickOut, setQuickOut] = useState<string>('')
   const [runningCmd, setRunningCmd] = useState(false)
 
+  // P2: Playbook recall, PR Diff gray-box & Model ROI
+  const [playbookQuery, setPlaybookQuery] = useState('')
+  const [playbookRecall, setPlaybookRecall] = useState<PlaybookRecallOut | null>(null)
+  const [recallingPb, setRecallingPb] = useState(false)
+  const [prTitle, setPrTitle] = useState('')
+  const [prBaseUrl, setPrBaseUrl] = useState('')
+  const [prDiffText, setPrDiffText] = useState('')
+  const [prResult, setPrResult] = useState<PrDiffAnalyzeOut | null>(null)
+  const [analyzingPr, setAnalyzingPr] = useState(false)
+  const [modelRoi, setModelRoi] = useState<ModelRoiSummaryOut | null>(null)
+
   const loadWorkspace = useCallback(async () => {
     setLoading(true)
     try {
-      const [sessList, missionList, scanList, findingList] = await Promise.all([
+      const [sessList, missionList, scanList, findingList, roiSummary] = await Promise.all([
         api.listChatSessions().catch(() => [] as ChatSessionOut[]),
         api.listMissions().catch(() => [] as MissionTaskOut[]),
         api.listScans({}).catch(() => [] as ScanOut[]),
         api.listFindings({}).catch(() => [] as FindingSummaryOut[]),
+        api.getModelRoi(30).catch(() => null),
       ])
       setSessions(sessList)
       setMissions(missionList)
       setScans(scanList)
       setFindings(findingList)
+      setModelRoi(roiSummary)
       if (!activeSessionId && sessList.length > 0) {
         const running = sessList.find((s) => s.running) || sessList[0]
         setActiveSessionId(running.id)
@@ -112,6 +128,45 @@ export function EngagementWorkspacePage() {
   const activeSession = sessions.find((s) => s.id === activeSessionId) || null
   const currentAutonomy: AutonomyLevel =
     activeSession?.autonomyLevel || (activeSession?.requireApproval ? 'supervised' : 'autonomous')
+
+  const handleRecallPlaybooks = async () => {
+    if (!playbookQuery.trim()) return
+    setRecallingPb(true)
+    try {
+      const res = await api.recallPlaybooks(playbookQuery.trim(), undefined, 6)
+      setPlaybookRecall(res)
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '召回攻防经验失败', 'error')
+    } finally {
+      setRecallingPb(false)
+    }
+  }
+
+  const handleAnalyzePrDiff = async (autoCreateTask: boolean) => {
+    if (!prDiffText.trim()) {
+      push('请先粘贴 Unified Diff 变更内容', 'error')
+      return
+    }
+    setAnalyzingPr(true)
+    try {
+      const res = await api.analyzePrDiff({
+        prTitle: prTitle.trim() || undefined,
+        baseUrl: prBaseUrl.trim() || undefined,
+        diffText: prDiffText,
+        autoCreateTask,
+      })
+      setPrResult(res)
+      if (res.createdTaskId) {
+        push(`已自动生成并行 DAG 微渗透任务：${res.createdTaskId}`, 'success')
+        setActiveMissionId(res.createdTaskId)
+        await loadWorkspace()
+      }
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : 'PR Diff 分析失败', 'error')
+    } finally {
+      setAnalyzingPr(false)
+    }
+  }
 
   const handleAutonomyChange = async (level: AutonomyLevel) => {
     if (!activeSession) {
@@ -343,6 +398,7 @@ export function EngagementWorkspacePage() {
             { value: 'dag', label: `并行 DAG 编排 (${missionGraph?.intents.length ?? 0})` },
             { value: 'findings', label: `实证漏洞与 1-Click Verify (${findings.length})` },
             { value: 'sandbox', label: '沙箱快诊与 OOB 探针' },
+            { value: 'intel', label: '经验召回 · PR 灰盒 · 模型 ROI' },
           ] as const
         ).map((item) => (
           <button
@@ -687,6 +743,179 @@ export function EngagementWorkspacePage() {
                 所有回调令牌自动过期销毁，回调头自动脱敏。
               </span>
             </div>
+          </Card>
+        </div>
+      )}
+
+      {tab === 'intel' && (
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-12">
+            {/* AttackPlaybook Recall */}
+            <Card className="space-y-3 p-5 lg:col-span-6">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">
+                  脱敏攻防经验库检索（AttackPlaybook Flywheel）
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  按技术栈、CWE 与症状混合召回历史实证方法卡（所有客户域名/Token/Flag 均已确定性脱敏）。
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  value={playbookQuery}
+                  onChange={(e) => setPlaybookQuery(e.target.value)}
+                  placeholder="输入关键词，如 GraphQL IDOR / FastAPI SQLi / CWE-918…"
+                  className="text-xs"
+                />
+                <Button size="sm" variant="primary" loading={recallingPb} onClick={() => void handleRecallPlaybooks()}>
+                  召回
+                </Button>
+              </div>
+              {playbookRecall ? (
+                playbookRecall.hits.length > 0 ? (
+                  <div className="space-y-2">
+                    {playbookRecall.hits.map((h) => (
+                      <div key={h.playbook.id} className="rounded-lg border border-line bg-subtle/40 p-3 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-ink">{h.playbook.title}</span>
+                          <Badge className="border-accent/30 bg-accent-soft text-accent-ink">
+                            score {h.score.toFixed(2)} · {h.playbook.domain}
+                          </Badge>
+                        </div>
+                        <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[11px] text-ink-secondary">
+                          {h.playbook.stepsMd}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="py-4 text-center text-xs text-ink-muted">
+                    暂无匹配经验卡，可在「漏洞中心」详情抽屉点击「沉淀 Playbook」积累经验。
+                  </p>
+                )
+              ) : (
+                <p className="py-4 text-xs text-ink-muted">
+                  外部 IDE（Cursor / Claude Code / VS Code）也可通过 <code className="font-mono">POST /api/v1/mcp</code> 双向调用本经验库。
+                </p>
+              )}
+            </Card>
+
+            {/* Model ROI */}
+            <Card className="space-y-3 p-5 lg:col-span-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-semibold text-ink">
+                    模型成本效能（$/Verified-Finding · 近 30 天）
+                  </h2>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    基于 PostgreSQL <code className="font-mono">llm_traces</code> 统计调用量、缓存命中率与单位实证漏洞成本。
+                  </p>
+                </div>
+                <Badge>
+                  总计 ${modelRoi?.totalCostUsd.toFixed(4) ?? '0.0000'}
+                </Badge>
+              </div>
+              {modelRoi && modelRoi.models.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-line text-[11px] text-ink-muted">
+                        <th className="py-1.5 pr-2">模型</th>
+                        <th className="py-1.5 pr-2">调用</th>
+                        <th className="py-1.5 pr-2">缓存命中</th>
+                        <th className="py-1.5 pr-2">成本 (USD)</th>
+                        <th className="py-1.5">$/实证漏洞</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line font-mono text-[11px]">
+                      {modelRoi.models.map((m) => (
+                        <tr key={`${m.providerName}-${m.modelName}`}>
+                          <td className="py-1.5 pr-2 font-sans font-medium text-ink">{m.modelName}</td>
+                          <td className="py-1.5 pr-2">{m.totalCalls}</td>
+                          <td className="py-1.5 pr-2">{Math.round(m.cacheHitRatio * 100)}%</td>
+                          <td className="py-1.5 pr-2">${m.totalCostUsd.toFixed(4)}</td>
+                          <td className="py-1.5">
+                            {m.usdPerVerifiedFinding != null ? `$${m.usdPerVerifiedFinding.toFixed(3)}` : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="py-6 text-center text-xs text-ink-muted">
+                  近 30 天暂无模型轨迹记录，发起扫描或对话后将自动累计 ROI 指标。
+                </p>
+              )}
+            </Card>
+          </div>
+
+          {/* PR Diff Incremental Gray-Box Micro-Pentest */}
+          <Card className="space-y-3 p-5">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">
+                PR Diff 增量灰盒微渗透分析（GitHub / GitLab Unified Diff）
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                粘贴代码变更 Diff，自动识别新增/变更路由、鉴权逻辑移除与高危 Sink（SQLi / RCE / SSRF / XSS），一键转化为并行 DAG 作战任务。
+              </p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Input
+                value={prTitle}
+                onChange={(e) => setPrTitle(e.target.value)}
+                placeholder="PR 标题（例如 PR #402 订单导出优化）"
+                className="text-xs"
+              />
+              <Input
+                value={prBaseUrl}
+                onChange={(e) => setPrBaseUrl(e.target.value)}
+                placeholder="目标预发环境 URL（可选，如 https://staging.example.com）"
+                className="text-xs"
+              />
+            </div>
+            <Textarea
+              rows={5}
+              value={prDiffText}
+              onChange={(e) => setPrDiffText(e.target.value)}
+              placeholder="粘贴 git diff 输出（+++ b/app/router.py ...）"
+              className="font-mono text-xs"
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" loading={analyzingPr} onClick={() => void handleAnalyzePrDiff(false)}>
+                仅分析攻击面
+              </Button>
+              <Button size="sm" variant="accent" loading={analyzingPr} onClick={() => void handleAnalyzePrDiff(true)}>
+                <Plus className="h-3.5 w-3.5" />
+                分析并一键生成并行 DAG 任务
+              </Button>
+            </div>
+            {prResult && (
+              <div className="space-y-2 rounded-lg border border-line bg-subtle/40 p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-ink">{prResult.summary}</span>
+                  <Badge className={prResult.riskLevel === 'critical' || prResult.riskLevel === 'high' ? 'border-accent/30 bg-accent-soft text-accent-ink' : undefined}>
+                    {prResult.riskLevel.toUpperCase()} · {prResult.riskScore}/10
+                  </Badge>
+                </div>
+                <div className="grid gap-2 md:grid-cols-3">
+                  {prResult.planSteps.map((s) => (
+                    <div key={s.id} className="rounded border border-line bg-surface p-2.5">
+                      <p className="font-medium text-ink">{s.title}</p>
+                      <p className="mt-1 text-[11px] text-ink-secondary">{s.rationale}</p>
+                      <p className="mt-1 font-mono text-[10.5px] text-accent-ink">
+                        工具: {s.tools.join(', ')}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                {prResult.createdTaskId && (
+                  <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+                    已落盘作战任务：{prResult.createdTaskId}（可切至「并行 DAG 编排」页签立即并发执行）
+                  </p>
+                )}
+              </div>
+            )}
           </Card>
         </div>
       )}

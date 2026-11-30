@@ -1096,4 +1096,52 @@ export const api = {
         receivedAt: string
       }>
     >(`/stage/oob/${encodeURIComponent(token)}/hits`),
+
+  /* P2-1: PostgreSQL Native Attack Graph & Choke Points */
+  syncAttackGraph: (target: string) =>
+    request<import('@/types/api').SyncAttackGraphOut>('/attack-graph/sync', {
+      method: 'POST',
+      body: JSON.stringify({ target }),
+    }),
+  getAttackGraph: (target: string, maxDepth = 6) =>
+    request<import('@/types/api').AttackGraphOut>(
+      `/attack-graph?target=${encodeURIComponent(target)}&maxDepth=${maxDepth}`,
+    ),
+
+  /* P2-2: Sanitized Playbooks & Model ROI */
+  listPlaybooks: (domain?: string, limit = 50) => {
+    const qs = new URLSearchParams({ limit: String(limit) })
+    if (domain) qs.set('domain', domain)
+    return request<import('@/types/api').PlaybookOut[]>(`/playbooks?${qs}`)
+  },
+  recallPlaybooks: (q: string, domain?: string, limit = 5) => {
+    const qs = new URLSearchParams({ q, limit: String(limit) })
+    if (domain) qs.set('domain', domain)
+    return request<import('@/types/api').PlaybookRecallOut>(`/playbooks/recall?${qs}`)
+  },
+  distillPlaybookFromFinding: (findingId: string) =>
+    request<import('@/types/api').PlaybookOut>(
+      `/playbooks/distill/${encodeURIComponent(findingId)}`,
+      { method: 'POST', body: JSON.stringify({}) },
+    ),
+  getModelRoi: (windowDays = 30) =>
+    request<import('@/types/api').ModelRoiSummaryOut>(
+      `/playbooks/model-roi?windowDays=${windowDays}`,
+    ),
+
+  /* P2-3: Virtual Patch & PR Diff Incremental Gray-Box Micro-Pentest */
+  getVirtualPatch: (findingId: string) =>
+    request<import('@/types/api').VirtualPatchBundleOut>(
+      `/purple/virtual-patch/${encodeURIComponent(findingId)}`,
+    ),
+  analyzePrDiff: (payload: {
+    prTitle?: string
+    baseUrl?: string
+    diffText: string
+    autoCreateTask?: boolean
+  }) =>
+    request<import('@/types/api').PrDiffAnalyzeOut>('/schedules/pr-diff-analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 }

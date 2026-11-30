@@ -261,3 +261,54 @@ def delete_schedule(schedule_id: str, _identity: ScanDep, db: DbDep) -> None:
         service.delete_schedule(db, schedule_id)
     except service.ScheduleError as exc:
         raise ApiError.not_found("这条定时计划") from exc
+
+
+@router.post("/schedules/pr-diff-analyze", summary="P2-3 PR Diff 增量灰盒微渗透分析（可选一键生成 DAG 任务）")
+def pr_diff_analyze(
+    payload: dict,
+    identity: ScanDep,
+    db: DbDep,
+) -> dict:
+    """解析 Git Unified Diff，产出定向灰盒微渗透计划；若 `autoCreateTask=true` 自动落盘并行 DAG 任务。"""
+    from app.agents import graph_service
+    from app.schedules.pr_diff import analyze_pr_diff
+
+    diff_text = str(payload.get("diffText") or "")
+    if not diff_text.strip():
+        raise ApiError.validation("diffText 不能为空", {"diffText": "请粘贴 Unified Diff 文本"})
+    pr_title = str(payload.get("prTitle") or "")[:200]
+    base_url = str(payload.get("baseUrl") or "")[:512]
+    plan = analyze_pr_diff(diff_text, base_url=base_url, pr_title=pr_title)
+
+    created_task_id: str | None = None
+    if bool(payload.get("autoCreateTask")):
+        task = graph_service.create_task(
+            db,
+            title=f"PR 微渗透: {pr_title or '增量变更'}"[:200],
+            objective=f"{plan['summary']}\n目标环境: {base_url or '(待指定)'}",
+            scope=base_url,
+            created_by=identity.user_id or identity.label,
+        )
+        step_id_to_intent_id: dict[str, str] = {}
+        for step in plan["planSteps"]:
+            deps = [
+                step_id_to_intent_id[d]
+                for d in step.get("dependsOn", [])
+                if d in step_id_to_intent_id
+            ]
+            summary_text = (
+                f"{step['title']} | {step['rationale']} "
+                f"[目标: {', '.join(step.get('targets', [])[:4])}] "
+                f"[工具: {', '.join(step.get('tools', []))}]"
+            )
+            intent = graph_service.add_intent(
+                db,
+                task=task,
+                summary=summary_text[:1800],
+                depends_on=deps,
+            )
+            step_id_to_intent_id[step["id"]] = intent.id
+        created_task_id = task.id
+
+    plan["createdTaskId"] = created_task_id
+    return plan

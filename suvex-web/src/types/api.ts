@@ -1328,3 +1328,155 @@ export interface MissionGraphOut {
   runs: MissionRunOut[]
   scans: MissionScanLinkOut[]
 }
+
+/* ==================== P2: Attack Graph, Playbooks, ROI, Virtual Patch & PR Diff ==================== */
+
+export interface AttackNodeOut {
+  id: string
+  target: string
+  nodeKey: string
+  kind: string
+  label: string
+  riskScore: number
+  isEntry: boolean
+  isCrownJewel: boolean
+  sourceKind: string
+  sourceId: string | null
+  metadata?: Record<string, unknown> | null
+  firstSeenAt: string
+  lastSeenAt: string
+}
+
+export interface AttackEdgeOut {
+  id: string
+  target: string
+  srcNodeId: string
+  dstNodeId: string
+  relation: string
+  weight: number
+  evidence: string
+  createdAt: string
+}
+
+export interface AttackPathOut {
+  nodeIds: string[]
+  nodeKeys: string[]
+  labels: string[]
+  hopCount: number
+  totalRisk: number
+}
+
+export interface ChokePointOut {
+  nodeId: string
+  nodeKey: string
+  label: string
+  kind: string
+  riskScore: number
+  pathsCovered: number
+  totalPaths: number
+  reductionRatio: number
+  recommendation: string
+}
+
+export interface AttackGraphOut {
+  target: string
+  nodes: AttackNodeOut[]
+  edges: AttackEdgeOut[]
+  paths: AttackPathOut[]
+  chokePoints: ChokePointOut[]
+  engine: string
+}
+
+export interface SyncAttackGraphOut {
+  target: string
+  nodesUpserted: number
+  edgesUpserted: number
+  totalPaths: number
+  topChokePoint: ChokePointOut | null
+}
+
+export interface PlaybookOut {
+  id: string
+  title: string
+  domain: string
+  techStack: string[]
+  cwe: string | null
+  triggerSignals: string
+  stepsMd: string
+  deadEndsMd: string
+  toolsUsed: string[]
+  verifiedCount: number
+  successRate: number
+  sourceFindingId: string | null
+  sanitized: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PlaybookRecallHitOut {
+  playbook: PlaybookOut
+  score: number
+  matchedReasons: string[]
+}
+
+export interface PlaybookRecallOut {
+  query: string
+  hits: PlaybookRecallHitOut[]
+  promptBlock: string
+}
+
+export interface ModelRoiRowOut {
+  modelName: string
+  providerName: string
+  totalCalls: number
+  promptTokens: number
+  completionTokens: number
+  cachedTokens: number
+  cacheHitRatio: number
+  totalCostUsd: number
+  avgLatencyMs: number
+  verifiedFindings: number
+  usdPerVerifiedFinding: number | null
+}
+
+export interface ModelRoiSummaryOut {
+  windowDays: number
+  totalCalls: number
+  totalCostUsd: number
+  totalVerifiedFindings: number
+  models: ModelRoiRowOut[]
+}
+
+export interface VirtualPatchBundleOut {
+  findingId: string
+  title: string
+  patternClass: string
+  targetPath: string
+  disclaimer: string
+  nginx: string
+  modsecurity: string
+  sigma: string
+}
+
+export interface PrDiffPlanStep {
+  id: string
+  title: string
+  dependsOn: string[]
+  tools: string[]
+  targets: string[]
+  rationale: string
+}
+
+export interface PrDiffAnalyzeOut {
+  prTitle: string
+  baseUrl: string
+  riskScore: number
+  riskLevel: string
+  summary: string
+  changedFiles: string[]
+  routes: Array<{ file: string; method: string; path: string }>
+  authChanges: Array<{ file: string; change: string; snippet: string }>
+  sinkHits: Array<{ file: string; category: string; cwe: string; snippet: string }>
+  planSteps: PrDiffPlanStep[]
+  createdTaskId: string | null
+}

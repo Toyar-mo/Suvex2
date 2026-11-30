@@ -175,10 +175,118 @@ def export_body(db: Session, rules: list[PurpleRule], fmt: str) -> str:
     raise ValueError(f"unsupported format: {fmt}")
 
 
+def build_virtual_patch_bundle(finding: Finding) -> dict[str, Any]:
+    """P2-3：为单条漏洞生成临时虚拟补丁草案（Nginx / ModSecurity / Sigma）。"""
+    from urllib.parse import urlparse
+
+    raw_target = (finding.target or "").strip()
+    bundle = finding.proof_bundle if isinstance(finding.proof_bundle, dict) else {}
+    raw_url = str(bundle.get("url") or raw_target)
+    parsed = urlparse(raw_url if "://" in raw_url else f"http://{raw_url}")
+    path = parsed.path or "/"
+    # 防止 Nginx/SecRule 注入换行与双引号
+    safe_path = path.replace("\r", "").replace("\n", "").replace('"', "").replace("'", "")[:180] or "/"
+    safe_title = (finding.title or "finding").replace("\r", " ").replace("\n", " ").replace('"', "'")[:90]
+    cwe = (getattr(finding, "cwe", None) or "").upper()
+    cat_low = f"{finding.category} {finding.title} {cwe}".lower()
+
+    if any(k in cat_low for k in ("sqli", "sql", "cwe-89")):
+        pattern_label = "SQLi"
+        regex_guard = r"(?i)(union\s+select|sleep\s*\(|benchmark\s*\(|or\s+1=1|information_schema)"
+        sigma_kw = _SIGMA_KEYWORDS["CWE-89"]
+    elif any(k in cat_low for k in ("xss", "script", "cwe-79")):
+        pattern_label = "XSS"
+        regex_guard = r"(?i)(<script|javascript:|onerror\s*=|onload\s*=)"
+        sigma_kw = _SIGMA_KEYWORDS["CWE-79"]
+    elif any(k in cat_low for k in ("ssrf", "cwe-918")):
+        pattern_label = "SSRF"
+        regex_guard = r"(?i)(169\.254\.169\.254|127\.0\.0\.1|file://|gopher://|metadata\.google)"
+        sigma_kw = _SIGMA_KEYWORDS["CWE-918"]
+    elif any(k in cat_low for k in ("rce", "command", "exec", "cwe-78", "cwe-77")):
+        pattern_label = "Command Injection"
+        regex_guard = r"(?i)(;|\|\||&&|\$\(|`|\b/bin/sh\b|\bcmd\.exe\b)"
+        sigma_kw = _SIGMA_KEYWORDS["CWE-78"]
+    elif any(k in cat_low for k in ("traversal", "lfi", "path", "cwe-22")):
+        pattern_label = "Path Traversal"
+        regex_guard = r"(?i)(\.\./|\.\.%2f|/etc/passwd|win\.ini)"
+        sigma_kw = _SIGMA_KEYWORDS["CWE-22"]
+    elif any(k in cat_low for k in ("idor", "bola", "auth", "bypass", "cwe-639", "cwe-306")):
+        pattern_label = "Broken Access Control / IDOR"
+        regex_guard = ""
+        sigma_kw = [safe_path, "403", "401"]
+    else:
+        pattern_label = finding.category or "Generic Web"
+        regex_guard = r"(?i)(<script|union\s+select|\.\./|169\.254\.169\.254)"
+        sigma_kw = [safe_path, safe_title[:40]]
+
+    if regex_guard:
+        nginx_patch = (
+            f"# DRAFT Virtual Patch (Nginx) for {finding.id}: {safe_title}\n"
+            f"# Risk class: {pattern_label} | Review & test in staging before enabling.\n"
+            f"location ^~ {safe_path} {{\n"
+            f'    if ($request_uri ~* "{regex_guard}") {{\n'
+            f"        return 403;\n"
+            f"    }}\n"
+            f"    # proxy_pass http://app_upstream;\n"
+            f"}}\n"
+        )
+        modsec_patch = (
+            f"# DRAFT Virtual Patch (ModSecurity v3) for {finding.id}: {safe_title}\n"
+            f'SecRule REQUEST_URI "@beginsWith {safe_path}" \\\n'
+            f'    "id:990001,phase:2,deny,status:403,log,msg:\'Suvex Virtual Patch: {safe_title}\',chain"\n'
+            f'    SecRule ARGS|ARGS_NAMES|REQUEST_BODY "@rx {regex_guard}" "t:none,t:urlDecodeUni"\n'
+        )
+    else:
+        nginx_patch = (
+            f"# DRAFT Access Hardening (Nginx) for {finding.id}: {safe_title}\n"
+            f"# Note: IDOR/BOLA requires server-side object ownership checks; this draft restricts\n"
+            f"# access to authenticated gateway / internal allowlist as an interim mitigation.\n"
+            f"location ^~ {safe_path} {{\n"
+            f"    if ($http_authorization = \"\") {{ return 401; }}\n"
+            f"    # allow 10.0.0.0/8;\n"
+            f"    # deny all;\n"
+            f"}}\n"
+        )
+        modsec_patch = (
+            f"# DRAFT Monitoring Rule (ModSecurity v3) for {finding.id}: {safe_title}\n"
+            f'SecRule REQUEST_URI "@beginsWith {safe_path}" \\\n'
+            f'    "id:990002,phase:1,pass,log,auditlog,msg:\'Suvex BOLA/IDOR Watch: {safe_title}\'"\n'
+        )
+
+    sigma_lines = [
+        f"# DRAFT Sigma Rule for {finding.id}: {safe_title}",
+        f"title: Suvex Virtual Patch Alert - {safe_title}",
+        f"id: suvex-vp-{finding.id}",
+        "status: experimental",
+        "logsource:",
+        "  category: webserver",
+        "detection:",
+        "  selection_path:",
+        f"    cs-uri-stem|startswith: {safe_path!r}",
+        "  selection_payload:",
+        "    keywords:",
+        *[f"      - {kw!r}" for kw in sigma_kw],
+        "  condition: selection_path and selection_payload",
+        f"level: {_severity_to_level(finding.severity)}",
+    ]
+
+    return {
+        "findingId": finding.id,
+        "title": finding.title,
+        "patternClass": pattern_label,
+        "targetPath": safe_path,
+        "disclaimer": "自动生成的临时防护/检测草案（DRAFT），上线生产前请结合真实业务流量灰度验证。",
+        "nginx": nginx_patch,
+        "modsecurity": modsec_patch,
+        "sigma": "\n".join(sigma_lines) + "\n",
+    }
+
+
 __all__ = [
     "build_attack_layer",
     "build_misp_event",
     "build_sigma_draft",
     "build_suricata_draft",
+    "build_virtual_patch_bundle",
     "export_body",
 ]

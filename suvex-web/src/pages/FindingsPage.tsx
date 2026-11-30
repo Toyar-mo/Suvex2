@@ -34,6 +34,7 @@ import type {
   RemediationOut,
   Severity,
   VerificationContextOut,
+  VirtualPatchBundleOut,
 } from '@/types/api'
 import {
   Badge,
@@ -88,6 +89,10 @@ export function FindingsPage() {
   const [proofEditorOpen, setProofEditorOpen] = useState(false)
   const [proofUrlInput, setProofUrlInput] = useState('')
   const [proofMarkerInput, setProofMarkerInput] = useState('')
+  const [virtualPatch, setVirtualPatch] = useState<VirtualPatchBundleOut | null>(null)
+  const [virtualPatchTab, setVirtualPatchTab] = useState<'nginx' | 'modsecurity' | 'sigma'>('nginx')
+  const [loadingPatch, setLoadingPatch] = useState(false)
+  const [distillingPlaybook, setDistillingPlaybook] = useState(false)
   const [copiedPoc, setCopiedPoc] = useState(false)
   const loadSeqRef = useRef(0)
 
@@ -127,6 +132,7 @@ export function FindingsPage() {
     setRemediation(null)
     setAttachments([])
     setVerCtx(null)
+    setVirtualPatch(null)
     setStatusNote('')
     try {
       const [f, rem, atts, vc] = await Promise.all([
@@ -205,6 +211,33 @@ export function FindingsPage() {
       push(err instanceof ApiClientError ? err.message : '派发验证智能体失败', 'error')
     } finally {
       setLaunchingAgent(false)
+    }
+  }
+
+  const handleLoadVirtualPatch = async () => {
+    if (!detail) return
+    setLoadingPatch(true)
+    try {
+      const vp = await api.getVirtualPatch(detail.id)
+      setVirtualPatch(vp)
+      setVirtualPatchTab('nginx')
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '生成虚拟补丁草案失败', 'error')
+    } finally {
+      setLoadingPatch(false)
+    }
+  }
+
+  const handleDistillPlaybook = async () => {
+    if (!detail) return
+    setDistillingPlaybook(true)
+    try {
+      const pb = await api.distillPlaybookFromFinding(detail.id)
+      push(`已脱敏沉淀为可复用攻防经验卡：${pb.title}`, 'success')
+    } catch (err) {
+      push(err instanceof ApiClientError ? err.message : '沉淀经验卡失败', 'error')
+    } finally {
+      setDistillingPlaybook(false)
     }
   }
 
@@ -639,8 +672,62 @@ export function FindingsPage() {
                     <ShieldCheck className="h-3.5 w-3.5" />
                     验证修复
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={loadingPatch}
+                    onClick={() => void handleLoadVirtualPatch()}
+                  >
+                    虚拟补丁 (WAF/Sigma)
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={distillingPlaybook}
+                    onClick={() => void handleDistillPlaybook()}
+                  >
+                    沉淀 Playbook
+                  </Button>
                 </div>
               </div>
+
+              {virtualPatch && (
+                <Card className="space-y-2.5 border-line-strong bg-subtle/40 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-semibold text-ink">
+                      临时虚拟补丁草案 · {virtualPatch.patternClass} ({virtualPatch.targetPath})
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {(['nginx', 'modsecurity', 'sigma'] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setVirtualPatchTab(t)}
+                          className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+                            virtualPatchTab === t
+                              ? 'bg-ink text-canvas'
+                              : 'border border-line bg-surface text-ink-secondary'
+                          }`}
+                        >
+                          {t === 'nginx' ? 'Nginx' : t === 'modsecurity' ? 'ModSecurity' : 'Sigma'}
+                        </button>
+                      ))}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void copyPoc(virtualPatch[virtualPatchTab])}
+                      >
+                        <Copy className="h-3 w-3" />
+                        复制
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-ink-muted">{virtualPatch.disclaimer}</p>
+                  <pre className="max-h-56 overflow-auto rounded border border-line bg-surface p-2.5 font-mono text-[11px] text-ink">
+                    {virtualPatch[virtualPatchTab]}
+                  </pre>
+                </Card>
+              )}
 
               {proofEditorOpen && (
                 <Card className="space-y-2.5 border-accent/30 bg-accent-soft/30 p-3.5">

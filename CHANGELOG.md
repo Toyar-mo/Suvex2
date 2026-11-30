@@ -4,6 +4,26 @@
 
 ---
 
+## [2.3.0] - 2026-11-30
+
+### Added（P2 主动攻击图谱、自进化经验飞轮、虚拟补丁、PR Diff 灰盒与双向 MCP Server）
+- **PostgreSQL 原生主动攻击图谱与递归 CTE 咽喉点推理（零 Neo4j）**：
+  - 新增 `attack_nodes` / `attack_edges` 表与 `app/attack_graph/` 模块（`POST /attack-graph/sync`、`GET /attack-graph`、`POST /attack-graph/nodes|edges`、`GET /attack-graph/neighborhood`）。
+  - 确定性自动建图引擎直接聚合 `ScanFact`、`Credential`（仅元数据、零明文）与 `Finding`，通过 PostgreSQL `WITH RECURSIVE` 枚举入口到皇冠节点的无环攻击链，计算单点修复路径削减率最高的 Top-K 咽喉修复点（Choke Points）与 2 跳邻域子图上下文。
+- **全场景脱敏攻防经验库（`AttackPlaybook` Flywheel）与模型 ROI（`llm_traces`）**：
+  - 新增 `attack_playbooks` / `llm_traces` 表（Alembic 迁移 `v2d3e4f5a6b7`）与 `app/playbooks/` 模块。
+  - 严格确定性脱敏器在入库前剥离客户域名、私网 IP、JWT、Bearer Token、Cookie、口令与真实 Flag；支持从任意漏洞一键蒸馏可复用 Playbook（`POST /playbooks/distill/{finding_id}`）、离线混合语义/CWE/技术栈召回（`GET /playbooks/recall`）及按模型统计缓存命中率与 `$/Verified-Finding`（`GET /playbooks/model-roi`）。
+- **紫队临时虚拟补丁（WAF / ModSecurity / Sigma）**：
+  - 新增 `GET /purple/virtual-patch/{finding_id}`，按漏洞目标路径与类别自动生成带 `DRAFT` 声明的 Nginx 阻断规则、ModSecurity v3 SecRule 与 Sigma 告警草案。
+- **PR Diff 增量灰盒微渗透分析**：
+  - 新增 `app/schedules/pr_diff.py` 与 `POST /schedules/pr-diff-analyze`，解析标准 Unified Diff 提取路由变更、鉴权移除与危险 Sink（SQLi / RCE / SSRF / XSS / 反序列化 / 路径穿越），支持 `autoCreateTask=true` 一键落盘带 `depends_on` 边的并行 DAG 作战任务。
+- **Suvex 2 双向 Streamable-HTTP MCP Server (`POST /api/v1/mcp`)**：
+  - 面向 Cursor / Claude Code / VS Code 等外部 IDE 暴露 JSON-RPC 2.0 MCP 协议（严格复用 `Bearer svx_...` / 会话鉴权与 `scan` 权限门禁），提供 `suvex_list_findings`、`suvex_verify_finding`、`suvex_attack_chokepoints`、`suvex_recall_playbooks`、`suvex_analyze_pr_diff` 5 个受控工具。
+- **前端工作区深度集成**：
+  - `AssetsPage` 资产抽屉新增「攻击链与咽喉点 (CTE)」页签与一键同步图谱；`FindingsPage` 漏洞详情新增「虚拟补丁 (WAF/Sigma)」多格式预览复制与「沉淀 Playbook」按钮；`EngagementWorkspacePage` 新增「经验召回 · PR 灰盒 · 模型 ROI」工作区页签。
+
+---
+
 ## [2.2.0] - 2026-11-30
 
 ### Architecture & Security（P0 安全与成本基线加固）

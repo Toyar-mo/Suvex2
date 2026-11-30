@@ -41,6 +41,7 @@ import app.models  # noqa: F401
 from app.agents.graph_router import router as agent_tasks_router
 from app.agents.router import router as agents_router
 from app.assets.router import router as assets_router
+from app.attack_graph.router import router as attack_graph_router
 from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
 from app.benchmark.router import router as benchmark_router
@@ -57,8 +58,10 @@ from app.health import router as health_router
 from app.intranet.router import router as intranet_router
 from app.kernel.router import router as ctf2_router
 from app.kernel.skills_router import router as kernel_skills_router
+from app.mcp_server.router import router as mcp_server_router
 from app.members.router import router as members_router
 from app.overview.router import router as overview_router
+from app.playbooks.router import router as playbooks_router
 from app.providers.router import router as providers_router
 from app.purple.router import router as purple_router
 from app.reports.router import router as reports_router
@@ -583,6 +586,9 @@ def create_app() -> FastAPI:
         chat_router,
         ctf_race_router,
         system_router,
+        attack_graph_router,
+        playbooks_router,
+        mcp_server_router,
     ):
         app.include_router(router, prefix=settings.api_prefix)
 

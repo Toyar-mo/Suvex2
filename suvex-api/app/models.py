@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+from app.attack_graph.models import AttackEdge, AttackNode  # noqa: F401
 from app.audit.models import AuditLog  # noqa: F401
 
 # noqa: F401 是必要的：这些名字只为了副作用（注册到 Base.metadata）而导入，
@@ -35,6 +36,7 @@ from app.kernel.models import (  # noqa: F401
     KernelSubmission,
 )
 from app.members.models import Member  # noqa: F401
+from app.playbooks.models import AttackPlaybook, LlmTrace  # noqa: F401
 from app.providers.models import ProviderAccount  # noqa: F401
 from app.reports.models import Report, ReportFinding  # noqa: F401
 from app.scans.models import Scan  # noqa: F401
@@ -87,4 +89,8 @@ __all__ = [
     "KernelSubmission",
     "ManagedStage",
     "StageOobHit",
+    "AttackNode",
+    "AttackEdge",
+    "AttackPlaybook",
+    "LlmTrace",
 ]

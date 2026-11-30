@@ -106,3 +106,15 @@ def export(
         media_type=media,
         headers={"Content-Disposition": f'attachment; filename="purple-hits.{format}"'},
     )
+
+
+@router.get("/virtual-patch/{finding_id}", summary="为单条漏洞生成临时虚拟补丁草案（Nginx / ModSecurity / Sigma）")
+def virtual_patch_for_finding(
+    finding_id: str,
+    _identity: Annotated[Identity, Depends(require_read)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    finding = db.get(Finding, finding_id)
+    if finding is None or finding.deleted_at is not None:
+        raise ApiError.not_found("漏洞不存在或已删除")
+    return export_mod.build_virtual_patch_bundle(finding)
