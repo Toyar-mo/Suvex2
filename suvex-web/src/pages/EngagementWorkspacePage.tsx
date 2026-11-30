@@ -32,16 +32,16 @@ import type {
   ProofVerifyOut,
   ScanOut,
 } from '@/types/api'
-import { Badge, Button, Card, Input, PageHeader, Textarea } from '@/components/ui/primitives'
+import { Badge, Button, Card, Input, PageHeader, Select, Textarea } from '@/components/ui/primitives'
 
 const AUTONOMY_OPTIONS: Array<{
   id: AutonomyLevel
   label: string
   hint: string
 }> = [
-  { id: 'copilot', label: 'Copilot · 逐步确认', hint: '每步执行类工具（Shell/浏览器/越权矩阵/PTY）均需人工放行' },
-  { id: 'supervised', label: 'Supervised · 高危审批', hint: '低危侦察自动执行，高危/变更动作挂起审批（推荐 HOTL）' },
-  { id: 'autonomous', label: 'Autonomous · 护栏全自主', hint: '在 Scope / IPI 确定性护栏内端到端自主推进' },
+  { id: 'copilot', label: 'Copilot', hint: '逐步审批' },
+  { id: 'supervised', label: 'Supervised', hint: '高危审批' },
+  { id: 'autonomous', label: 'Autonomous', hint: '护栏自主' },
 ]
 
 export function EngagementWorkspacePage() {
@@ -295,18 +295,16 @@ export function EngagementWorkspacePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="UNIFIED ENGAGEMENT COCKPIT"
         title="战役工作台"
-        description="将对话协同、并行 DAG 编排、零 Token 确定性复测与沙箱终端收束至单一作战画布。"
         actions={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" onClick={() => void loadWorkspace()} loading={loading}>
               <RefreshCw className="h-3.5 w-3.5" />
-              刷新态势
+              刷新
             </Button>
             <Button size="sm" variant="primary" onClick={() => navigate('/chat?new=1')}>
               <Plus className="h-3.5 w-3.5" />
-              新会话作战
+              新会话
             </Button>
           </div>
         }
@@ -314,56 +312,47 @@ export function EngagementWorkspacePage() {
 
       {/* Top Command Bar: Context Bindings + 3-Tier Autonomy Slider */}
       <Card className="p-4">
-        <div className="grid gap-4 lg:grid-cols-12">
-          <div className="space-y-2 lg:col-span-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-              当前作战上下文
-            </p>
+        <div className="grid items-end gap-4 lg:grid-cols-12">
+          <div className="space-y-1.5 lg:col-span-6">
+            <p className="text-xs font-medium text-ink-muted">会话与任务</p>
             <div className="grid gap-2 sm:grid-cols-2">
-              <select
+              <Select
                 value={activeSessionId}
-                onChange={(e) => setActiveSessionId(e.target.value)}
-                className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink"
-              >
-                <option value="">选择对话会话…</option>
-                {sessions.slice(0, 30).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.running ? '● ' : ''}
-                    {s.title}
-                  </option>
-                ))}
-              </select>
-              <select
+                onChange={setActiveSessionId}
+                placeholder="选择对话会话"
+                options={sessions.slice(0, 30).map((s) => ({
+                  value: s.id,
+                  label: s.title,
+                  badge: s.running ? '运行中' : undefined,
+                }))}
+              />
+              <Select
                 value={activeMissionId}
-                onChange={(e) => void handleSelectMission(e.target.value)}
-                className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs text-ink"
-              >
-                <option value="">选择并行 DAG 任务…</option>
-                {missions.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    [{m.status}] {m.title}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => void handleSelectMission(v)}
+                placeholder="选择并行 DAG 任务"
+                options={missions.map((m) => ({
+                  value: m.id,
+                  label: m.title,
+                  badge: m.status,
+                }))}
+              />
             </div>
           </div>
 
-          <div className="space-y-2 lg:col-span-7">
+          <div className="space-y-1.5 lg:col-span-6">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                自治滑块（Autonomy Slider · HOTL）
-              </p>
+              <p className="text-xs font-medium text-ink-muted">自治级别</p>
               {activeSession && (
                 <Link
                   to={`/chat?session=${encodeURIComponent(activeSession.id)}`}
                   className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
                 >
-                  打开全屏对话
+                  全屏对话
                   <ArrowUpRight className="h-3 w-3" />
                 </Link>
               )}
             </div>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid h-9 grid-cols-3 gap-1 rounded-lg border border-line bg-subtle p-1">
               {AUTONOMY_OPTIONS.map((opt) => {
                 const selected = currentAutonomy === opt.id
                 return (
@@ -374,14 +363,13 @@ export function EngagementWorkspacePage() {
                     onClick={() => void handleAutonomyChange(opt.id)}
                     title={opt.hint}
                     className={cn(
-                      'rounded-lg border px-2.5 py-2 text-left transition-all',
+                      'flex items-center justify-center whitespace-nowrap rounded-md px-2 text-xs font-medium transition-all disabled:opacity-50',
                       selected
-                        ? 'border-accent bg-accent-soft text-accent-ink shadow-editorial'
-                        : 'border-line bg-subtle/60 text-ink-secondary hover:border-line-strong hover:text-ink',
+                        ? 'bg-surface text-accent-ink shadow-editorial ring-1 ring-accent/30'
+                        : 'text-ink-secondary hover:text-ink',
                     )}
                   >
-                    <div className="text-xs font-semibold">{opt.label}</div>
-                    <div className="mt-0.5 line-clamp-1 text-[10.5px] opacity-80">{opt.hint}</div>
+                    {opt.label}
                   </button>
                 )
               })}
@@ -390,15 +378,15 @@ export function EngagementWorkspacePage() {
         </div>
       </Card>
 
-      {/* 4 Unified Engagement Tabs */}
+      {/* Engagement Tabs */}
       <div className="flex flex-wrap gap-1.5 border-b border-line pb-2">
         {(
           [
-            { value: 'steer', label: '实时纠偏与态势' },
-            { value: 'dag', label: `并行 DAG 编排 (${missionGraph?.intents.length ?? 0})` },
-            { value: 'findings', label: `实证漏洞与 1-Click Verify (${findings.length})` },
-            { value: 'sandbox', label: '沙箱快诊与 OOB 探针' },
-            { value: 'intel', label: '经验召回 · PR 灰盒 · 模型 ROI' },
+            { value: 'steer', label: '实时纠偏' },
+            { value: 'dag', label: `并行 DAG (${missionGraph?.intents.length ?? 0})` },
+            { value: 'findings', label: `一键复测 (${findings.length})` },
+            { value: 'sandbox', label: '沙箱与 OOB' },
+            { value: 'intel', label: '经验 · PR · ROI' },
           ] as const
         ).map((item) => (
           <button
@@ -420,20 +408,15 @@ export function EngagementWorkspacePage() {
       {tab === 'steer' && (
         <div className="grid gap-4 lg:grid-cols-12">
           <Card className="space-y-4 p-5 lg:col-span-7">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">运行中实时纠偏（Live Mid-Run Steering）</h2>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  无需中止沙箱或丢失上下文，直接向运行中的智能体注入方向修正指令。
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-ink">运行中纠偏</h2>
               {activeSession?.running ? (
-                <Badge className="border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <Badge className="shrink-0 whitespace-nowrap border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                   <Activity className="h-3 w-3 animate-pulse" />
                   运行中
                 </Badge>
               ) : (
-                <Badge>空闲</Badge>
+                <Badge className="shrink-0 whitespace-nowrap">空闲</Badge>
               )}
             </div>
             <div className="flex gap-2">
@@ -446,26 +429,22 @@ export function EngagementWorkspacePage() {
                     void handleSteer()
                   }
                 }}
-                placeholder="例如：停止目录爆破，改用 cross_auth_matrix 对比 /api/v1/orders 的 BOLA 越权…"
+                placeholder="输入纠偏指令，例如：改用 cross_auth_matrix 验证 /api/v1/orders 越权…"
               />
-              <Button variant="primary" loading={steering} onClick={() => void handleSteer()}>
+              <Button variant="primary" className="shrink-0" loading={steering} onClick={() => void handleSteer()}>
                 <Send className="h-3.5 w-3.5" />
-                实时注入
+                注入
               </Button>
             </div>
-            <div className="rounded-lg border border-line bg-subtle/70 p-3 text-xs text-ink-secondary">
-              <p className="font-medium text-ink">P1 新执行平面原子工具已就绪（对话中可直接唤起）：</p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4">
-                <li>
-                  <code className="font-mono text-accent-ink">cross_auth_matrix</code>：自动联动加密凭据库执行多角色 BOLA/IDOR 权限矩阵对比（绝不回显明文凭据）。
-                </li>
-                <li>
-                  <code className="font-mono text-accent-ink">pty_open / pty_send / pty_read / pty_close</code>：容器内持久化交互终端（原生支持 gdb / msfconsole / ssh / nc）。
-                </li>
-                <li>
-                  <code className="font-mono text-accent-ink">IPI Guard + Output Summarizer</code>：所有外部工具输出强制 nonce 边界隔离并自动提取 nmap/ffuf 高价值信号。
-                </li>
-              </ul>
+            <div className="flex flex-wrap gap-1.5">
+              {['cross_auth_matrix', 'pty_open', 'verify_http', 'stage_oob', 'IPI Guard'].map((tool) => (
+                <span
+                  key={tool}
+                  className="rounded-md border border-line bg-subtle px-2 py-0.5 font-mono text-[11px] text-ink-secondary"
+                >
+                  {tool}
+                </span>
+              ))}
             </div>
           </Card>
 
@@ -507,15 +486,10 @@ export function EngagementWorkspacePage() {
       {tab === 'dag' && (
         <Card className="space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                <GitBranch className="h-4 w-4 text-accent" />
-                {missionGraph ? missionGraph.task.title : '未选择作战图任务'}
-              </h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                支持真实上游依赖（dependsOn）与同层多 Worker 并发调度，具备 DB 租约防冲突与崩溃自愈。
-              </p>
-            </div>
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <GitBranch className="h-4 w-4 text-accent" />
+              {missionGraph ? missionGraph.task.title : '未选择作战图任务'}
+            </h2>
             <div className="flex items-center gap-2">
               <Link to="/missions">
                 <Button size="sm" variant="secondary">
@@ -604,15 +578,10 @@ export function EngagementWorkspacePage() {
       {tab === 'findings' && (
         <Card className="space-y-4 p-5">
           <div className="flex items-center justify-between">
-            <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                <ShieldAlert className="h-4 w-4 text-accent" />
-                实证漏洞与零 Token 一键复测（1-Click Verify）
-              </h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                对附带 ProofBundle 的漏洞直接执行代码级 HTTP/双身份/OOB 复测，0 LLM Token 消耗，通过即签发服务端 HMAC 签章。
-              </p>
-            </div>
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <ShieldAlert className="h-4 w-4 text-accent" />
+              实证漏洞与 1-Click Verify
+            </h2>
             <Link to="/findings" className="text-xs font-medium text-accent hover:underline">
               进入完整漏洞库 →
             </Link>
@@ -752,67 +721,50 @@ export function EngagementWorkspacePage() {
           <div className="grid gap-4 lg:grid-cols-12">
             {/* AttackPlaybook Recall */}
             <Card className="space-y-3 p-5 lg:col-span-6">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">
-                  脱敏攻防经验库检索（AttackPlaybook Flywheel）
-                </h2>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  按技术栈、CWE 与症状混合召回历史实证方法卡（所有客户域名/Token/Flag 均已确定性脱敏）。
-                </p>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-ink">攻防经验召回</h2>
+                <span className="font-mono text-[11px] text-ink-muted">POST /api/v1/mcp</span>
               </div>
               <div className="flex gap-2">
                 <Input
                   value={playbookQuery}
                   onChange={(e) => setPlaybookQuery(e.target.value)}
-                  placeholder="输入关键词，如 GraphQL IDOR / FastAPI SQLi / CWE-918…"
+                  placeholder="GraphQL IDOR / FastAPI SQLi / CWE-918…"
                   className="text-xs"
                 />
-                <Button size="sm" variant="primary" loading={recallingPb} onClick={() => void handleRecallPlaybooks()}>
+                <Button size="sm" variant="primary" className="shrink-0" loading={recallingPb} onClick={() => void handleRecallPlaybooks()}>
                   召回
                 </Button>
               </div>
-              {playbookRecall ? (
-                playbookRecall.hits.length > 0 ? (
-                  <div className="space-y-2">
-                    {playbookRecall.hits.map((h) => (
-                      <div key={h.playbook.id} className="rounded-lg border border-line bg-subtle/40 p-3 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-ink">{h.playbook.title}</span>
-                          <Badge className="border-accent/30 bg-accent-soft text-accent-ink">
-                            score {h.score.toFixed(2)} · {h.playbook.domain}
-                          </Badge>
-                        </div>
-                        <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[11px] text-ink-secondary">
-                          {h.playbook.stepsMd}
-                        </p>
+              {playbookRecall && playbookRecall.hits.length > 0 ? (
+                <div className="space-y-2">
+                  {playbookRecall.hits.map((h) => (
+                    <div key={h.playbook.id} className="rounded-lg border border-line bg-subtle/40 p-3 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-ink">{h.playbook.title}</span>
+                        <Badge className="shrink-0 whitespace-nowrap border-accent/30 bg-accent-soft text-accent-ink">
+                          {h.score.toFixed(2)} · {h.playbook.domain}
+                        </Badge>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="py-4 text-center text-xs text-ink-muted">
-                    暂无匹配经验卡，可在「漏洞中心」详情抽屉点击「沉淀 Playbook」积累经验。
-                  </p>
-                )
+                      <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[11px] text-ink-secondary">
+                        {h.playbook.stepsMd}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               ) : (
-                <p className="py-4 text-xs text-ink-muted">
-                  外部 IDE（Cursor / Claude Code / VS Code）也可通过 <code className="font-mono">POST /api/v1/mcp</code> 双向调用本经验库。
+                <p className="py-4 text-center text-xs text-ink-muted">
+                  {playbookRecall ? '暂无匹配经验卡' : '输入关键词检索脱敏经验卡'}
                 </p>
               )}
             </Card>
 
             {/* Model ROI */}
             <Card className="space-y-3 p-5 lg:col-span-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-semibold text-ink">
-                    模型成本效能（$/Verified-Finding · 近 30 天）
-                  </h2>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    基于 PostgreSQL <code className="font-mono">llm_traces</code> 统计调用量、缓存命中率与单位实证漏洞成本。
-                  </p>
-                </div>
-                <Badge>
-                  总计 ${modelRoi?.totalCostUsd.toFixed(4) ?? '0.0000'}
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-ink">模型成本效能（30 天）</h2>
+                <Badge className="shrink-0 whitespace-nowrap">
+                  ${modelRoi?.totalCostUsd.toFixed(4) ?? '0.0000'}
                 </Badge>
               </div>
               {modelRoi && modelRoi.models.length > 0 ? (
@@ -823,8 +775,8 @@ export function EngagementWorkspacePage() {
                         <th className="py-1.5 pr-2">模型</th>
                         <th className="py-1.5 pr-2">调用</th>
                         <th className="py-1.5 pr-2">缓存命中</th>
-                        <th className="py-1.5 pr-2">成本 (USD)</th>
-                        <th className="py-1.5">$/实证漏洞</th>
+                        <th className="py-1.5 pr-2">成本</th>
+                        <th className="py-1.5">$/实证</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line font-mono text-[11px]">
@@ -843,34 +795,25 @@ export function EngagementWorkspacePage() {
                   </table>
                 </div>
               ) : (
-                <p className="py-6 text-center text-xs text-ink-muted">
-                  近 30 天暂无模型轨迹记录，发起扫描或对话后将自动累计 ROI 指标。
-                </p>
+                <p className="py-6 text-center text-xs text-ink-muted">暂无 30 天轨迹数据</p>
               )}
             </Card>
           </div>
 
           {/* PR Diff Incremental Gray-Box Micro-Pentest */}
           <Card className="space-y-3 p-5">
-            <div>
-              <h2 className="text-sm font-semibold text-ink">
-                PR Diff 增量灰盒微渗透分析（GitHub / GitLab Unified Diff）
-              </h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                粘贴代码变更 Diff，自动识别新增/变更路由、鉴权逻辑移除与高危 Sink（SQLi / RCE / SSRF / XSS），一键转化为并行 DAG 作战任务。
-              </p>
-            </div>
+            <h2 className="text-sm font-semibold text-ink">PR Diff 灰盒分析</h2>
             <div className="grid gap-2 sm:grid-cols-2">
               <Input
                 value={prTitle}
                 onChange={(e) => setPrTitle(e.target.value)}
-                placeholder="PR 标题（例如 PR #402 订单导出优化）"
+                placeholder="PR 标题"
                 className="text-xs"
               />
               <Input
                 value={prBaseUrl}
                 onChange={(e) => setPrBaseUrl(e.target.value)}
-                placeholder="目标预发环境 URL（可选，如 https://staging.example.com）"
+                placeholder="目标环境 URL（可选）"
                 className="text-xs"
               />
             </div>
@@ -878,23 +821,29 @@ export function EngagementWorkspacePage() {
               rows={5}
               value={prDiffText}
               onChange={(e) => setPrDiffText(e.target.value)}
-              placeholder="粘贴 git diff 输出（+++ b/app/router.py ...）"
+              placeholder="粘贴 git diff 输出…"
               className="font-mono text-xs"
             />
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" loading={analyzingPr} onClick={() => void handleAnalyzePrDiff(false)}>
-                仅分析攻击面
+                分析攻击面
               </Button>
               <Button size="sm" variant="accent" loading={analyzingPr} onClick={() => void handleAnalyzePrDiff(true)}>
                 <Plus className="h-3.5 w-3.5" />
-                分析并一键生成并行 DAG 任务
+                生成并行 DAG 任务
               </Button>
             </div>
             {prResult && (
               <div className="space-y-2 rounded-lg border border-line bg-subtle/40 p-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-ink">{prResult.summary}</span>
-                  <Badge className={prResult.riskLevel === 'critical' || prResult.riskLevel === 'high' ? 'border-accent/30 bg-accent-soft text-accent-ink' : undefined}>
+                  <Badge
+                    className={cn(
+                      'shrink-0 whitespace-nowrap',
+                      (prResult.riskLevel === 'critical' || prResult.riskLevel === 'high') &&
+                        'border-accent/30 bg-accent-soft text-accent-ink',
+                    )}
+                  >
                     {prResult.riskLevel.toUpperCase()} · {prResult.riskScore}/10
                   </Badge>
                 </div>
@@ -904,14 +853,14 @@ export function EngagementWorkspacePage() {
                       <p className="font-medium text-ink">{s.title}</p>
                       <p className="mt-1 text-[11px] text-ink-secondary">{s.rationale}</p>
                       <p className="mt-1 font-mono text-[10.5px] text-accent-ink">
-                        工具: {s.tools.join(', ')}
+                        {s.tools.join(', ')}
                       </p>
                     </div>
                   ))}
                 </div>
                 {prResult.createdTaskId && (
                   <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
-                    已落盘作战任务：{prResult.createdTaskId}（可切至「并行 DAG 编排」页签立即并发执行）
+                    已生成任务：{prResult.createdTaskId}
                   </p>
                 )}
               </div>

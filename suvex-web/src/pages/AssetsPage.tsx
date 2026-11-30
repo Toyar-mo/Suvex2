@@ -494,13 +494,8 @@ export function AssetsPage() {
           </div>
         ) : drawerTab === 'attackGraph' ? (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-subtle/40 px-3 py-2.5 text-xs">
-              <div>
-                <p className="font-semibold text-ink">PostgreSQL 原生递归 CTE 咽喉点推理</p>
-                <p className="mt-0.5 text-[11px] text-ink-muted">
-                  自动聚合黑板事实、凭据台账（仅元数据）与实证漏洞，计算单点修复收益最大的咽喉节点。
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-ink">攻击链与咽喉点</h3>
               <Button size="sm" variant="accent" loading={syncingGraph} onClick={() => void handleSyncAttackGraph()}>
                 <RefreshCw className="h-3.5 w-3.5" />
                 同步图谱

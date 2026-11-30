@@ -7,19 +7,20 @@
 **自治安全测试与 CTF 智能体工作台**  
 *Autonomous Security Testing & CTF Agent Workbench*
 
-[![Version](https://img.shields.io/badge/version-2.1.2-4F46E5?style=flat-square)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.0-4F46E5?style=flat-square)](./CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=flat-square&logo=python&logoColor=white)](./suvex-api/pyproject.toml)
 [![React](https://img.shields.io/badge/React-19-0EA5E9?style=flat-square&logo=react&logoColor=white)](./suvex-web/package.json)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=flat-square&logo=fastapi&logoColor=white)](./suvex-api)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-336791?style=flat-square&logo=postgresql&logoColor=white)](./suvex-api/alembic)
 [![License](https://img.shields.io/badge/License-Apache--2.0-10B981?style=flat-square)](./suvex-api/pyproject.toml)
 
-[界面预览](#界面预览) · [核心能力](#核心能力) · [系统架构](#系统架构) · [工作台矩阵](#工作台矩阵) · [安全边界设计](#安全边界设计) · [快速开始](#快速开始) · [更新日志](./CHANGELOG.md) · [API 契约](./docs/api-contract.md)
+[界面预览](#界面预览) · [核心能力](#核心能力) · [系统架构](#系统架构) · [双向 MCP 接入](#双向-mcp-接入) · [工作台矩阵](#工作台矩阵) · [安全边界设计](#安全边界设计) · [快速开始](#快速开始) · [更新日志](./CHANGELOG.md)
 
 </div>
 
 ---
 
-**Suvex 2** 是面向安全研究员、渗透测试工程师与 CTF 战队的第二代自治智能体工作台（演进自 [Suvex](https://github.com/Toyar-mo/Suvex)）。项目将**容器化沙箱执行内核**、**多智能体协同作战编排**、**MCP 外部能力接入**与全新重构的 **Editorial Studio 21 模块前端工作台**融为一体，覆盖从资产侦察、漏洞复现、CTF 夺旗、应急溯源到交付报告与合规审计的完整闭环。
+**Suvex 2** 是面向安全研究员、渗透测试工程师与 CTF 战队的第二代自治安全智能体工作台（演进自 [Suvex](https://github.com/Toyar-mo/Suvex)）。项目坚持**纯 PostgreSQL 16 + Docker 零重中间件架构**（无需 Neo4j / Temporal / Kafka / Redis），将**抗 IPI 沙箱执行平面**、**并行 DAG 协同编排**、**0-Token 确定性实证引擎（ProofBundle）**、**PostgreSQL 递归 CTE 主动攻击图谱**、**全场景脱敏经验库**与 **7 区统一战役工作台**融为一体。
 
 <p align="center">
   <img src="./docs/screenshots/landing.png" alt="Suvex 2 Editorial Studio 首页" width="100%" />
@@ -35,29 +36,32 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="./docs/screenshots/overview.png" alt="全局态势总览" />
-      <p align="center"><strong>全局态势总览</strong> — EventBus 实时推送、风险态势与 Token 趋势</p>
+      <img src="./docs/screenshots/engagements.png" alt="统一战役工作台" />
+      <p align="center"><strong>统一战役工作台</strong> — 7 区导航、三档自治滑块、实时纠偏与并行 DAG / PR 灰盒</p>
     </td>
     <td width="50%">
-      <img src="./docs/screenshots/chat.png" alt="对话工作台" />
-      <p align="center"><strong>对话工作台</strong> — 执行计划、多步工具轨迹与隔离沙箱工作区</p>
+      <img src="./docs/screenshots/overview.png" alt="全局态势总览" />
+      <p align="center"><strong>全局态势总览</strong> — EventBus 实时推送、风险态势与 Token 趋势</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./docs/screenshots/ctf.png" alt="CTF 夺旗工作台" />
-      <p align="center"><strong>CTF 夺旗工作台</strong> — 远程 HTTP MCP 拉题、多模型赛跑与安全交 Flag 策略</p>
+      <img src="./docs/screenshots/chat.png" alt="对话工作台" />
+      <p align="center"><strong>对话工作台</strong> — 执行计划、多步工具轨迹与隔离沙箱工作区</p>
     </td>
     <td width="50%">
-      <img src="./docs/screenshots/activity.png" alt="实时智能体活动流" />
-      <p align="center"><strong>实时智能体活动流</strong> — 毫秒级 SSE 事件轨迹、推理与工具遥测</p>
+      <img src="./docs/screenshots/ctf.png" alt="CTF 夺旗工作台" />
+      <p align="center"><strong>CTF 夺旗工作台</strong> — 远程 HTTP MCP 拉题、多模型赛跑与安全交 Flag 策略</p>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><strong>查看更多界面：操作审计日志（只追加留痕与取证导出）</strong></summary>
+<summary><strong>查看更多界面：实时智能体活动流 & 操作审计日志</strong></summary>
 <br />
+<p align="center">
+  <img src="./docs/screenshots/activity.png" alt="实时智能体活动流" width="100%" />
+</p>
 <p align="center">
   <img src="./docs/screenshots/audit.png" alt="操作审计日志" width="100%" />
 </p>
@@ -67,19 +71,22 @@
 
 ## 核心能力
 
-- **自治对话工作台与抢占式执行内核**
-  - 每个会话独享持久化工作区（`/work/persist`）与按需启停的 Docker 沙箱容器，支持直接上传分析文件、在线快捷诊断终端、攻击链自动归档与会话分支（Fork / 分支树）。
-  - 支持原生工具调用与外部 **MCP Server**（`stdio` 与远程 `HTTP` 双传输协议）一键挂载试连。
-  - 内置跨线程事件唤醒与容器进程组清理，实现**亚秒级抢占式停止**、断线 SSE 自动续接，以及防中途静默断流的结构化续推机制。
-- **多智能体协同作战图（Mission Graph）**
-  - 按「战略目标（Goals）→ 行动意图（Intents）→ 子智能体并行执行（Worker Runs）」三级 DAG 拆解复杂任务，支持人工介入验收、手动结项与聚合战报渲染。
-  - 与漏洞发现页联动，一键派发专职 **Retester / Verifier** 智能体执行独立复测与修复核验。
-- **异步实时事件总线与可观测性**
-  - 后端通过 SQLAlchemy `after_commit` 驱动异步 `ActivityEventBus`，将智能体推理、工具执行与发现事件毫秒级推送至前端 SSE，支持 `Last-Event-ID` 断点补发、5 阶段泳道视图及系统级遥测。
+- **统一战役工作台、三档自治滑块与并行 DAG 运行时**
+  - 侧边栏收敛为 **7 大核心一级区** + 可折叠二级「专业子模块（15）」抽屉（完整保留 22 条路由与 `⌘K` 全局跳转），核心交互聚合至 `/engagements` 战役工作台。
+  - 支持 **`Copilot` / `Supervised` / `Autonomous`** 实时可调三档自治滑块与运行中即时纠偏（`POST /chat/sessions/{id}/steer`）。
+  - `AgentIntent` 支持真实 `depends_on` 依赖拓扑调度、独立会话多 Worker 并发执行、DB 互斥租约自愈以及零 Redis 依赖的 **PostgreSQL `LISTEN/NOTIFY`** 跨进程实时事件扇出。
+- **攻验分离的确定性实证引擎（0-Token 1-Click Verify）与内置 OOB 中心**
+  - 废除模型自封 L2：未携带服务端 HMAC 签章的发现最高封顶 `L1`；支持 `http_replay`、`cross_identity_diff`、`oob_callback` 结构化 **`ProofBundle`**，一键复测消耗 **0 LLM Token**。
+  - 内置带硬 TTL 的 OOB 回调接收器（`/stage/oob/{token}`，自动脱敏 `Authorization`/`Cookie` 头）与跨扫描规范指纹去重（自动归并历史检出并重开复发漏洞）。
+- **执行平面三件套与降本增效**
+  - 新增 **`cross_auth_matrix`**（直接联动密文凭据库对比 BOLA/IDOR 越权，绝不回显明文）、容器内持久化 **`tmux` 交互终端**（`pty_open/send/read/close`）及高噪工具输出摘要器（`nmap` / `ffuf` / `gobuster`）。
+  - 静态 System Prompt 与动态 `<live_state>` 分离并启用 Anthropic `cache_control: ephemeral` 前缀缓存；MCP 工具发现支持 60s TTL 缓存。
+- **PostgreSQL 原生主动攻击图谱、脱敏经验库与防御闭环**
+  - **主动攻击图谱**：确定性聚合黑板事实、凭据元数据与漏洞，使用 PostgreSQL `WITH RECURSIVE` 计算攻击链与单点修复收益最高的 **Top-K 咽喉修复点（Choke Points）**。
+  - **自进化脱敏经验库（`AttackPlaybook`）与模型 ROI**：严格白名单脱敏（自动剥离客户域名、IP、JWT、Token、Flag），支持漏洞一键蒸馏、离线混合语义召回与按模型统计 `$/Verified-Finding`。
+  - **紫队虚拟补丁 & PR Diff 灰盒微渗透**：一键导出 Nginx / ModSecurity / Sigma 虚拟补丁草案；解析 Git Unified Diff 自动定位路由变更、鉴权移除与危险 Sink 并生成并行 DAG 任务。
 - **原生 CTF 夺旗与多模型赛跑**
-  - 原生对接 CTF2 远程 HTTP MCP 拉题与靶机生命周期调度，支持独立解题队列、多模型并行赛跑托管、按分值自动排优、`safe / auto` 提交策略切换、手动释放靶机与 Writeup 自动交付。
-- **可治理的团队能力与资产沉淀**
-  - 内置 **Agent 角色画像执行器绑定**（在引擎层真实约束工具白名单、技能卡与 MCP 范围）、按扫描目标分流模型路由、分层 LLM 重试与熔断策略、漏洞 SLA 倒计时与只追加操作审计日志。
+  - 原生对接 CTF2 远程 HTTP MCP 拉题与靶机生命周期调度，支持独立解题队列、多模型并行赛跑、`safe / auto` 交 Flag 策略与 Writeup 自动交付。
 
 ---
 
@@ -87,33 +94,58 @@
 
 ```mermaid
 flowchart LR
-    User["浏览器 SPA<br/>suvex-web (React 19 + Vite)"] -->|"HTTP / SSE (Cookie + CSRF)"| Proxy["Nginx 反向代理"]
+    User["浏览器 SPA<br/>suvex-web (7 核心区 + 15 子模块)"] -->|"HTTP / SSE (Cookie + CSRF)"| Proxy["Nginx 反向代理"]
+    IDE["Cursor / Claude Code / VS Code"] -->|"Streamable-HTTP MCP (Bearer svx_...)"| API
     Proxy --> API["FastAPI 应用层<br/>suvex-api"]
 
-    subgraph Core["自治执行与调度内核"]
-        API --> Chat["对话引擎 & 角色绑定<br/>(抢占式中断 / MCP 发现)"]
-        API --> Graph["多智能体作战图<br/>(Planner + Worker DAG)"]
-        API --> Scheduler["扫描 / 定时复查 / CTF 调度器<br/>(多模型赛跑 / 按目标选模)"]
-        API --> Bus["异步 ActivityEventBus<br/>(after_commit SSE 推送)"]
+    subgraph Core["自治执行与确定性验证内核"]
+        API --> Chat["对话引擎 & 自治滑块<br/>(Live Steering / Prompt Cache / IPI Guard)"]
+        API --> Graph["并行 DAG 编排<br/>(depends_on / DB Lease / Worker Pool)"]
+        API --> Proof["确定性 ProofBundle 验证<br/>(0-Token 1-Click Verify / OOB 接收器)"]
+        API --> Intel["主动攻击图谱 & 经验飞轮<br/>(PG 递归 CTE / 脱敏 Playbook / PR Diff / 虚拟补丁)"]
+        API --> Bus["ActivityEventBus<br/>(PostgreSQL LISTEN/NOTIFY + SSE)"]
     end
 
-    Chat --> Sandbox["Docker 隔离沙箱<br/>(/work/persist + iptables 守卫)"]
-    Scheduler --> Sandbox
-    Chat --> MCP["外部 MCP 服务<br/>(stdio / HTTP)"]
-    Core --> LLM["云端 & 本地大模型<br/>(分层重试 / 熔断 / 兜底换模)"]
-    Core --> DB[("PostgreSQL 16+<br/>业务状态 / 密文凭据 / 审计日志")]
+    Chat --> Sandbox["Docker 隔离沙箱 (enable_icc=false)<br/>(PTY tmux / cross_auth_matrix / iptables 守卫)"]
+    Proof --> Sandbox
+    Chat --> MCP["外部 MCP 服务<br/>(stdio / HTTP · 60s 发现缓存)"]
+    Core --> LLM["云端 & 本地大模型<br/>(Anthropic Cache / 熔断 / Model ROI Trace)"]
+    Core --> DB[("PostgreSQL 16 单库底座<br/>64 张表：业务状态 / 攻击图谱 / 经验库 / llm_traces / 审计")]
 ```
+
+---
+
+## 双向 MCP 接入
+
+Suvex 2 不仅可作为 MCP Client 挂载外部安全工具，还通过 `POST /api/v1/mcp` 提供 **Streamable-HTTP MCP Server**（JSON-RPC 2.0 `2024-11-05`），允许 Cursor / Claude Code / VS Code 等 IDE 直接驱动漏洞查询、0-Token 复测、咽喉点分析、经验召回与 PR Diff 灰盒审计：
+
+```json
+{
+  "mcpServers": {
+    "suvex2": {
+      "type": "http",
+      "url": "http://127.0.0.1:8090/api/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer svx_your_api_token"
+      }
+    }
+  }
+}
+```
+
+可用受控工具：`suvex_list_findings`、`suvex_verify_finding`（需 `scan` 权限）、`suvex_attack_chokepoints`、`suvex_recall_playbooks`、`suvex_analyze_pr_diff`。
 
 ---
 
 ## 工作台矩阵
 
-Suvex 2 前端提供 **21 个全链路接入的工作台页面**，支持明/暗双主题、本地离线字体与 `⌘K` 全局命令面板：
+Suvex 2 前端将 **22 个全链路接入的工作台页面**收敛为 **7 大核心一级区 + 15 个可折叠专业子模块**，支持明/暗双主题、本地离线字体与 `⌘K` 全局命令面板：
 
 | 分组 | 模块 | 路由 | 核心能力 |
 | :--- | :--- | :--- | :--- |
 | **运行与交互** | 总览 | `/overview` | EventBus 实时活动流、风险指数、Token 趋势图（7/30/90 天）、质量评分卡与系统遥测 |
-| | 对话工作台 | `/chat` | 流式推理/工具轨迹、角色画像绑定、会话分支树、工作区文件上传与沙箱终端 |
+| | 战役工作台 | `/engagements` | 统一作战画布：三档自治滑块、运行中纠偏、并行 DAG、0-Token 复测、OOB 探针、经验召回、PR Diff 与模型 ROI |
+| | 对话工作台 | `/chat` | 流式推理/工具轨迹、内联自治滑块、角色画像绑定、会话分支树、工作区文件上传与沙箱终端 |
 | | 扫描任务 | `/scans` | 授权评估/CTF/复测全生命周期、双扫描差异对比、运行中线索注入与批量重跑 |
 | | 作战编排图 | `/missions` | 多智能体目标-意图-Worker 协同图谱、人工举证验收与 Markdown 战报 |
 | | 智能体活动 | `/activity` | 毫秒级 SSE 事件流、5 阶段泳道视图、实时检索与线索注入 |
@@ -138,12 +170,12 @@ Suvex 2 前端提供 **21 个全链路接入的工作台页面**，支持明/暗
 
 ## 安全边界设计
 
-Suvex 2 将「防误操作、防越权、可追责」作为默认底线，而非可选插件：
+Suvex 2 将「防注入、防越界、防幻觉、防泄密」作为默认确定性底线，不依赖 LLM 自律：
 
-1. **显式授权与双层出站守卫**：发起扫描与重跑均需逐字确认授权声明；当启用 `SUPEX_CHAT_SHELL_SCOPE_GUARD` 时，对话 `run_shell` 与工作区快捷终端共同受文本目标校验与 `DOCKER-USER` iptables 出站白名单约束。
-2. **严格身份与多租户边界**：登录态采用服务端可即时吊销的不透明会话 Cookie（含 CSRF 校验），API 令牌按 `read / scan / admin` 分级且仅落库 SHA-256 摘要；多智能体目标/意图与会话操作均执行归属校验，杜绝跨任务 IDOR。
-3. **凭据只进不出**：大模型 API Key、CTF 平台 Token、MCP `env`/`headers` 与凭据库密钥均经 `SUPEX_SECRET_KEY` 加密落库，读接口仅返回掩码；编辑配置时通过 `preserveEnv` / `preserveHeaders` 避免凭据被静默覆盖。
-4. **不可篡改审计与导出防护**：所有改变系统状态或外发动作（发起扫描、提交 Flag、策略切换、工具/技能变更、报告下载等）均经脱敏后追加写入审计表；CSV 导出内置公式注入转义。
+1. **抗间接提示词注入（IPI Guard）**：所有工具输出与目标回显强制包裹会话级稳定派生的 `<untrusted_data nonce="..." source="...">` 隔离标签（零破坏 Prefix KV Cache），前置剥离零宽/BiDi/Unicode Tag 隐写字符并检测中英文越权载荷。
+2. **显式授权、全链路 Scope 闭环与容器网桥隔离**：发起扫描与重跑均需逐字确认授权声明；`run_shell`、快捷终端、`verify_http`、`browser` 全动作统一校验授权范围；Docker 隔离网桥强制 `enable_icc=false` 阻断跨容器横向互访。
+3. **凭据只进不出与经验脱敏**：大模型 API Key、CTF 平台 Token、MCP `env`/`headers` 与凭据库密钥均经 `SUPEX_SECRET_KEY` 加密落库；`cross_auth_matrix` 密文执行越权矩阵不回显明文；`AttackPlaybook` 入库前自动脱敏域名、IP、JWT、Token 与 Flag。
+4. **严格身份隔离与不可篡改审计**：登录态采用服务端可即时吊销的 HttpOnly 会话 Cookie（含 CSRF 校验），API 令牌与双向 MCP Server 均按 `read / scan / admin` 最小权限鉴权；所有状态变更均经脱敏追加写入审计表。
 
 ---
 
