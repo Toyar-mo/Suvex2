@@ -154,7 +154,10 @@ def mcp_rpc(
             stmt = stmt.where(Finding.verification == str(args["verification"]))
         if args.get("status"):
             stmt = stmt.where(Finding.status == str(args["status"]))
-        limit = max(1, min(100, int(args.get("limit") or 20)))
+        try:
+            limit = max(1, min(100, int(args.get("limit") or 20)))
+        except (TypeError, ValueError):
+            return _jsonrpc_ok(req_id, _tool_text("limit 必须为整数", is_error=True))
         rows = list(db.execute(stmt.order_by(Finding.discovered_at.desc()).limit(limit)).scalars())
         items = [
             {
@@ -184,8 +187,15 @@ def mcp_rpc(
             return _jsonrpc_ok(req_id, _tool_text(f"未找到漏洞 {fid}", is_error=True))
         if not finding.proof_bundle:
             return _jsonrpc_ok(req_id, _tool_text(f"漏洞 {fid} 尚未配置 ProofBundle", is_error=True))
-        res = proof_validator.verify_proof_bundle(db, finding, finding.proof_bundle)
-        db.commit()
+        try:
+            res = proof_validator.verify_proof_bundle(db, finding, finding.proof_bundle)
+            db.commit()
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            return _jsonrpc_ok(
+                req_id,
+                _tool_text(f"复测执行失败：{getattr(exc, 'message', None) or exc}", is_error=True),
+            )
         return _jsonrpc_ok(req_id, _tool_text(res))
 
     if tool_name == "suvex_attack_chokepoints":
@@ -214,12 +224,16 @@ def mcp_rpc(
         query = str(args.get("query") or "").strip()
         if not query:
             return _jsonrpc_ok(req_id, _tool_text("缺少必填参数 query", is_error=True))
+        try:
+            pb_limit = max(1, min(20, int(args.get("limit") or 5)))
+        except (TypeError, ValueError):
+            return _jsonrpc_ok(req_id, _tool_text("limit 必须为整数", is_error=True))
         res = pb_service.recall_playbooks(
             db,
             query=query,
             domain=args.get("domain"),
             cwe=args.get("cwe"),
-            limit=max(1, min(20, int(args.get("limit") or 5))),
+            limit=pb_limit,
         )
         return _jsonrpc_ok(req_id, _tool_text(res))
 

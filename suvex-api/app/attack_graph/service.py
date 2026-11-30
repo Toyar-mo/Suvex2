@@ -135,7 +135,8 @@ def dispatch_high_value_node_event(
         "label": node.label,
     }
     try:
-        activity_bus.publish(payload)
+        # ActivityEventBus.publish expects a string scan/topic identifier (for SSE & PG NOTIFY)
+        activity_bus.publish(f"graph:{node.id}")
     except Exception:  # noqa: BLE001
         pass
 

@@ -162,8 +162,28 @@ async def lifespan(_app: FastAPI):
             stale_tasks = _graph_service.recover_stale_tasks(session)
             if stale_tasks:
                 logger.warning("启动自愈释放了 %d 个过期 AgentTask 租约并复位运行中意图", stale_tasks)
+            from app.projects import service as _proj_service
+
+            stale_runs = _proj_service.recover_expired_runs(session)
+            if stale_runs:
+                logger.warning("启动自愈回收了 %d 个过期 Durable ExecutionRun 租约", stale_runs)
     except Exception:  # noqa: BLE001
         logger.exception("补齐修复时限/跨扫描指纹/任务租约恢复失败（不影响启动）")
+
+    # Wave 2：可选内建异步 Egress Proxy（SNI/Host Scope + IPv4/IPv6 DNS 阻断）
+    egress_proxy_srv = None
+    if settings.egress_proxy_enabled and settings.env != "test":
+        try:
+            from app.chat.egress_proxy import EgressProxyServer
+
+            egress_proxy_srv = EgressProxyServer(
+                host="127.0.0.1", port=settings.egress_proxy_port
+            )
+            await egress_proxy_srv.start()
+            logger.info("Egress Proxy 已启动（127.0.0.1:%d）", settings.egress_proxy_port)
+        except Exception:  # noqa: BLE001
+            logger.warning("Egress Proxy 启动失败（不影响主服务）", exc_info=True)
+            egress_proxy_srv = None
 
     # P1-1：PostgreSQL LISTEN/NOTIFY 跨 Worker 实时事件桥接（SQLite/测试库自动跳过）。
     try:
@@ -410,6 +430,19 @@ async def lifespan(_app: FastAPI):
             from app.events.bus import activity_bus
 
             activity_bus.stop_pg_listener()
+        except Exception:  # noqa: BLE001
+            pass
+
+        if egress_proxy_srv is not None:
+            try:
+                await egress_proxy_srv.stop()
+            except Exception:  # noqa: BLE001
+                pass
+
+        try:
+            from app.chat.mcp_tools import mcp_session_pool
+
+            await mcp_session_pool.close_all()
         except Exception:  # noqa: BLE001
             pass
 

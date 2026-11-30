@@ -60,10 +60,9 @@ async def test_request_scope_approval_registers_pending_target(
 
 
 def test_auto_verify_schedules_a_verifier_task(
-    db_session: Session, imported, scan: Scan, monkeypatch
+    db_session: Session, imported, scan: Scan
 ) -> None:
     finding = imported[0]
-    monkeypatch.setattr(auto_verify, "_run", lambda *args: None)
 
     task_ids = auto_verify.schedule(db_session, scan, (finding.id,), limit=1)
 

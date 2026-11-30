@@ -176,11 +176,22 @@ def upsert_asset_entity(
 
 
 def list_asset_entities(
-    db: Session, *, project_id: str | None = None, limit: int = 200
+    db: Session,
+    *,
+    project_id: str | None = None,
+    allowed_project_ids: list[str] | None = None,
+    limit: int = 200,
 ) -> list[AssetEntity]:
     stmt = select(AssetEntity).order_by(AssetEntity.risk_score.desc(), AssetEntity.updated_at.desc())
     if project_id:
         stmt = stmt.where(AssetEntity.project_id == project_id)
+    elif allowed_project_ids is not None:
+        if not allowed_project_ids:
+            stmt = stmt.where(AssetEntity.project_id.is_(None))
+        else:
+            stmt = stmt.where(
+                (AssetEntity.project_id.is_(None)) | (AssetEntity.project_id.in_(allowed_project_ids))
+            )
     return list(db.execute(stmt.limit(max(1, min(limit, 1000)))).scalars())
 
 

@@ -66,7 +66,8 @@ export function CommandPalette({
       (c) =>
         c.title.toLowerCase().includes(q) ||
         c.subtitle.toLowerCase().includes(q) ||
-        c.group.toLowerCase().includes(q),
+        c.group.toLowerCase().includes(q) ||
+        c.path.toLowerCase().includes(q),
     )
   }, [navigate, query, theme, toggleTheme])
 

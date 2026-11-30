@@ -327,7 +327,11 @@ async def pr_diff_webhook(request: Request) -> dict:
     gl_tok = request.headers.get("X-Gitlab-Token", "")
 
     if not settings.github_webhook_secret and not settings.gitlab_webhook_token:
-        raise ApiError.validation("尚未配置 SUPEX_GITHUB_WEBHOOK_SECRET 或 SUPEX_GITLAB_WEBHOOK_TOKEN")
+        raise ApiError(
+            503,
+            "WEBHOOK_NOT_CONFIGURED",
+            "尚未配置 SUPEX_GITHUB_WEBHOOK_SECRET 或 SUPEX_GITLAB_WEBHOOK_TOKEN。",
+        )
 
     authed = (
         pr_webhook.verify_github_signature(raw_body, gh_sig, settings.github_webhook_secret)
@@ -338,14 +342,31 @@ async def pr_diff_webhook(request: Request) -> dict:
 
     try:
         payload = _json.loads(raw_body.decode("utf-8"))
-    except ValueError as exc:
-        raise ApiError.validation("Webhook 请求体必须是合法 JSON") from exc
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise ApiError.validation("Webhook 请求体必须是合法 UTF-8 JSON") from exc
+    if not isinstance(payload, dict):
+        raise ApiError.validation("Webhook JSON 顶层必须是对象")
 
+    pr_obj = payload.get("pull_request") if isinstance(payload.get("pull_request"), dict) else {}
+    mr_obj = payload.get("object_attributes") if isinstance(payload.get("object_attributes"), dict) else {}
     diff_text = str(payload.get("diffText") or payload.get("diff") or "")
     if not diff_text.strip():
         raise ApiError.validation("Webhook payload 缺少 diffText")
+    pr_title = str(
+        payload.get("prTitle")
+        or payload.get("title")
+        or pr_obj.get("title")
+        or mr_obj.get("title")
+        or ""
+    )[:200]
+    base_url = str(
+        payload.get("baseUrl")
+        or pr_obj.get("html_url")
+        or mr_obj.get("url")
+        or ""
+    )[:512]
     return pr_webhook.process_pr_diff_payload(
         diff_text=diff_text,
-        pr_title=str(payload.get("prTitle") or payload.get("title") or "")[:200],
-        base_url=str(payload.get("baseUrl") or "")[:512],
+        pr_title=pr_title,
+        base_url=base_url,
     )

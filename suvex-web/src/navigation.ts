@@ -257,5 +257,8 @@ export const NAV_ITEMS: NavItem[] = [
 export const DEFAULT_WORKSPACE_PATH = '/overview'
 
 export function isNavActive(item: NavItem, pathname: string) {
+  if (item.id === 'ctf' && (pathname === '/ctf' || pathname.startsWith('/ctf/'))) {
+    return true
+  }
   return pathname === item.path || pathname.startsWith(`${item.path}/`)
 }

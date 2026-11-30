@@ -611,12 +611,14 @@ CHAT_TOOLS: tuple[ChatToolSpec, ...] = (
         label="读取 PTY 缓冲",
         description="读取持久化 PTY 最近 N 行屏幕输出（不发送新输入）。",
         params="pty_id（必填）、lines（默认 120）",
+        scope="scan",
     ),
     ChatToolSpec(
         name="pty_close",
         label="关闭交互 PTY",
         description="终止并清理指定的持久化 PTY 会话。",
         params="pty_id（必填）",
+        scope="scan",
     ),
 )
 

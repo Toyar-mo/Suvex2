@@ -107,7 +107,7 @@ class SandboxWarmPool:
                         self._destroy_fn(row.container_name)
                     except Exception:  # noqa: BLE001
                         pass
-                row.status = "destroyed"
+                row.status = "reaped"
                 row.reaped_at = now_utc()
                 row.reap_reason = "warm_pool_drain"
                 count += 1

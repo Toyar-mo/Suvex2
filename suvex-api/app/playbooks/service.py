@@ -238,9 +238,16 @@ def recall_playbooks(
             score += 0.25 * min(1.0, len(overlap_tech) / max(1, len(q_tech)))
             reasons.append(f"tech:{','.join(sorted(overlap_tech))}")
 
-        # 向量余弦召回（pgvector / 离线确定性 128 维语义向量）
-        if isinstance(r.embedding_json, list) and r.embedding_json:
-            v_sim = cosine_similarity(q_vec, r.embedding_json)
+        # 向量余弦召回（pgvector / 离线确定性 128 维语义向量；旧数据缺省时按正文即时补算）
+        r_vec = (
+            r.embedding_json
+            if isinstance(r.embedding_json, list) and r.embedding_json
+            else embed_text(
+                f"{r.title} {r.domain} {r.cwe} {' '.join(r.tech_stack or [])} {r.trigger_signals} {r.steps_md[:600]}"
+            )
+        )
+        if r_vec:
+            v_sim = cosine_similarity(q_vec, r_vec)
             if v_sim > 0.15:
                 score += v_sim * 0.5
                 reasons.append(f"vector:{v_sim:.2f}")

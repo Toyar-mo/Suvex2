@@ -60,7 +60,7 @@ const QUICK_MODULES: Array<{ label: string; to: string }> = [
   { label: 'Agent 角色', to: '/agents' },
   { label: '审批审计日志', to: '/approvals' },
   { label: '操作审计日志', to: '/audit' },
-  { label: '内网立足点台账', to: '/intranet' },
+  { label: '战役工作台', to: '/engagements' },
 ]
 
 const ROUTE_GOALS: Array<{ key: string; label: string; desc: string }> = [

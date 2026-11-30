@@ -173,6 +173,7 @@ def create_session(
     *,
     created_by: str,
     title: str | None = None,
+    project: str | None = None,
     agent_task_id: str | None = None,
     persona: str | None = None,
 ) -> ChatSession:
@@ -185,6 +186,7 @@ def create_session(
         #   NUL，但这个函数也被测试与将来的脚本直接调用，所以在边界上
         #   统一清洗，而不是假设调用方守规矩。
         title=_scrub_nul((title or "")[:MAX_TITLE_CHARS]),
+        project=_scrub_nul(project.strip()[:80]) if project and project.strip() else None,
         created_by=created_by,
         agent_task_id=agent_task_id,
         persona=persona or DEFAULT_SESSION_PERSONA_ID,

@@ -4,6 +4,25 @@
 
 ---
 
+## [2.4.1] - 2026-12-01
+
+### Fixed（全栈深度体检与契约缺陷修复）
+- **后端关键缺陷与运行时接线修复**：
+  - 修复 `GET /chat/sessions/{id}/mitm/flows` 与 `POST /chat/sessions/{id}/mitm/ingest` 引用不存在模块 `app.chat.workspace.persist_dir` 导致的 `ImportError`，并补齐导入图谱接口的 `scan` 权限门禁。
+  - 修复 `pty_manager` 中 `tool_pty_send`/`tool_pty_read`/`tool_pty_close` 忽略 `name` 别名导致生成随机 `pty_id` 而始终报 `PTY_NOT_FOUND` 的缺陷，同时补齐 `pty_read`/`pty_close` 的 `scan` 声明与 `lines` 整数校验。
+  - 打通 `chat/engine.py`（`run_turn` 与 `resume_approved`）中的 **Plan-Drift IPI 熔断**实时传参，不再丢弃历史工具输出的 IPI 信号。
+  - 修复 `proof_validator.py`：`browser_dom_assert` 改用沙箱实际预装的 `agent-browser` + `netguard.check_url` 与动态镜像名 `runner.IMAGE_BASE`；`sandbox_script` 启用 `network=pentest` 时的 Scope 检查；为 `http_replay`/`cross_identity_diff` 捕获网络与 SSRF 异常避免 500。
+  - 修复 `LlmGateway.chat()` 缺失 `started_at` 导致 `latency_ms` 恒为 0，并为 `LlmGateway.chat_stream()` 补齐 `llm_traces` 遥测写入；修复 `dispatch_high_value_node_event` 向 `activity_bus.publish` 错传 `dict` 改为字符串主题。
+  - 修复 `app/projects/router.py` 未传 `projectId` 时非管理员跨项目泄露资产，以及项目 ID 不存在时未返 404 导致 FK 500；修复 `POST /chat/sessions` 静默丢弃 `project` 字段；修复 Webhook 未配置密钥返回 503 与非法 JSON 返回 400、MCP Server 捕获 `ApiError` 返回规范 JSON-RPC 2.0 响应。
+  - 在 `app/main.py` 生命周期接入可选 `EgressProxyServer`、启动自愈 `recover_expired_runs` 及停机 `await mcp_session_pool.close_all()`；`reconcile_sandbox_ledger()` 同步覆盖 `warm` 温池容器；旧 Playbook 缺省向量时即时补算参与召回。
+- **前端缺陷、测试与 UI 一致性修复**：
+  - 修复 `src/App.test.tsx` 导航数量断言（20 → 21）恢复 Vitest 4/4 全绿；清理 `SettingsPage`、`routePreload.ts` 中 `/intranet` 残留并为 `⌘K` 补齐路径匹配；更新 `OverviewPage` 徽标至 `Suvex 2.4`。
+  - 修复 `ArenaPage` 与 URL（`/arena?tab=ir`、`/ctf`、`/ir`）双向同步及 IR 页签误用蓝色 CTF 图标的问题（`PageHeader` 新增 `moduleId` 显式主题指定，修正 `isNavActive` 对 `/ctf` 兼容）。
+  - 完善 `AppShell` 全局审批抽屉：折叠侧栏与移动端顶栏均补齐审批铃铛、增加加载/错误/卸载保护、拆分单按钮加载态与乐观移除、长名称截断防溢出。
+  - 修复 `EngagementWorkspacePage`：执行单次命令不再被历史 PTY 输出遮蔽、自动解析 PTY JSON 屏显、切换会话重置终端与 MITM 状态、消除 `loadWorkspace` 级联重复请求、为 MITM/合规包/路由/CI 门禁补齐加载态与深色模式徽章样式，移除冗余及错误标签。
+
+---
+
 ## [2.4.0] - 2026-11-30
 
 ### Added（全套架构创新补齐 & 6 项演进拍板全部按选项 A 落地）

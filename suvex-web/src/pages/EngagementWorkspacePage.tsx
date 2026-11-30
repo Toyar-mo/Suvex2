@@ -12,7 +12,6 @@ import {
   RefreshCw,
   Send,
   ShieldAlert,
-  ShieldCheck,
   Terminal,
   Zap,
 } from 'lucide-react'
@@ -104,13 +103,25 @@ export function EngagementWorkspacePage() {
   const [ptyName, setPtyName] = useState('main')
   const [ptyInput, setPtyInput] = useState('')
   const [ptyOut, setPtyOut] = useState('')
-  const [ptyBusy, setPtyBusy] = useState(false)
+  const [ptyBusyAction, setPtyBusyAction] = useState<'open' | 'send' | 'read' | 'close' | null>(null)
   const [mitmFlows, setMitmFlows] = useState<Array<{ id: string; method: string; url: string; path: string; statusCode: number; authScheme?: string }>>([])
   const [mitmTarget, setMitmTarget] = useState('')
+  const [loadingMitm, setLoadingMitm] = useState(false)
+  const [ingestingMitm, setIngestingMitm] = useState(false)
+  const [exportingStd, setExportingStd] = useState<'soc2' | 'mlps2' | null>(null)
+  const [runningCiGate, setRunningCiGate] = useState(false)
+  const [routingStage, setRoutingStage] = useState(false)
   const [ciGateRes, setCiGateRes] = useState<{ suiteSize: number; ipiBlockRate: number; planDriftBlockRate: number; gatePassed: boolean } | null>(null)
-  const [routeRes, setRouteRes] = useState<{ strategy: string; tournament: boolean; reason: string } | null>(null)
+  const [routeRes, setRouteRes] = useState<{
+    stage: string
+    strategy: string
+    tournament: boolean
+    reason: string
+    primary: { model: string; label: string } | null
+    challenger: { model: string; label: string } | null
+  } | null>(null)
 
-  const loadWorkspace = useCallback(async () => {
+  const loadWorkspace = useCallback(async (preferredMissionId?: string) => {
     setLoading(true)
     try {
       const [sessList, missionList, scanList, findingList, roiSummary] = await Promise.all([
@@ -125,24 +136,31 @@ export function EngagementWorkspacePage() {
       setScans(scanList)
       setFindings(findingList)
       setModelRoi(roiSummary)
-      if (!activeSessionId && sessList.length > 0) {
-        const running = sessList.find((s) => s.running) || sessList[0]
-        setActiveSessionId(running.id)
-      }
-      const targetMid = routeMissionId || activeMissionId || missionList[0]?.id || ''
+      setActiveSessionId((prev) => {
+        if (prev && sessList.some((s) => s.id === prev)) return prev
+        if (sessList.length === 0) return ''
+        return (sessList.find((s) => s.running) || sessList[0]).id
+      })
+      const targetMid = preferredMissionId || routeMissionId || missionList[0]?.id || ''
       if (targetMid) {
-        setActiveMissionId(targetMid)
+        setActiveMissionId((prev) => preferredMissionId || prev || targetMid)
         const g = await api.getMissionGraph(targetMid).catch(() => null)
         setMissionGraph(g)
       }
     } finally {
       setLoading(false)
     }
-  }, [activeMissionId, activeSessionId, routeMissionId])
+  }, [routeMissionId])
 
   useEffect(() => {
     void loadWorkspace()
   }, [loadWorkspace])
+
+  useEffect(() => {
+    setPtyOut('')
+    setQuickOut('')
+    setMitmFlows([])
+  }, [activeSessionId])
 
   const activeSession = sessions.find((s) => s.id === activeSessionId) || null
   const currentAutonomy: AutonomyLevel =
@@ -178,7 +196,7 @@ export function EngagementWorkspacePage() {
       if (res.createdTaskId) {
         push(`已自动生成并行 DAG 微渗透任务：${res.createdTaskId}`, 'success')
         setActiveMissionId(res.createdTaskId)
-        await loadWorkspace()
+        await loadWorkspace(res.createdTaskId)
       }
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : 'PR Diff 分析失败', 'error')
@@ -301,6 +319,7 @@ export function EngagementWorkspacePage() {
   const handleQuickExec = async () => {
     if (!activeSession || !quickCmd.trim()) return
     setRunningCmd(true)
+    setPtyOut('')
     try {
       const res = await api.execChatSandbox(activeSession.id, quickCmd.trim())
       setQuickOut(`[exit=${res.exitCode} · ${res.durationMs}ms · ${res.containerName}]\n${res.output}`)
@@ -313,29 +332,51 @@ export function EngagementWorkspacePage() {
 
   const handlePty = async (action: 'open' | 'send' | 'read' | 'close') => {
     if (!activeSession) return
-    setPtyBusy(true)
+    setPtyBusyAction(action)
     try {
       const res = await api.sessionPty(activeSession.id, {
         action,
         name: ptyName.trim() || 'main',
         input: action === 'send' ? ptyInput : undefined,
       })
-      setPtyOut(res.output || `[${action}] ok`)
+      const raw = res.output || ''
+      if (raw.startsWith('失败：')) {
+        push(raw, 'error')
+        setPtyOut(raw)
+      } else {
+        let formatted = raw || `[${action}] ok`
+        try {
+          const parsed = JSON.parse(raw) as { ptyId?: string; status?: string; screen?: string }
+          if (typeof parsed.screen === 'string') {
+            formatted = `[PTY:${parsed.ptyId || ptyName}${parsed.status ? ` · ${parsed.status}` : ''}]\n${parsed.screen || '(empty)'}`
+          } else if (parsed.status) {
+            formatted = `[PTY:${parsed.ptyId || ptyName}] ${parsed.status}`
+          }
+        } catch {
+          // keep plain text output
+        }
+        setPtyOut(formatted)
+      }
       if (action === 'send') setPtyInput('')
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : 'PTY 操作失败', 'error')
     } finally {
-      setPtyBusy(false)
+      setPtyBusyAction(null)
     }
   }
 
   const handleLoadMitm = async () => {
     if (!activeSession) return
+    setLoadingMitm(true)
     try {
       const res = await api.listMitmFlows(activeSession.id, '', 30)
-      setMitmFlows(res.items)
+      const items = Array.isArray(res.items) ? res.items : []
+      setMitmFlows(items)
+      if (items.length === 0) push('当前会话暂无截获的 MITM 流量')
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '加载 MITM 流量失败', 'error')
+    } finally {
+      setLoadingMitm(false)
     }
   }
 
@@ -344,15 +385,23 @@ export function EngagementWorkspacePage() {
       push('请先填写目标标识再导入图谱', 'error')
       return
     }
+    setIngestingMitm(true)
     try {
       const res = await api.ingestMitmFlows(activeSession.id, mitmTarget.trim())
-      push(`已自动入图 ${res.nodes} 个端点 / ${res.edges} 条边`, 'success')
+      if (res.nodes === 0 && res.edges === 0) {
+        push('未发现可入图的动态流量端点')
+      } else {
+        push(`已自动入图 ${res.nodes} 个端点 / ${res.edges} 条边`, 'success')
+      }
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '导入图谱失败', 'error')
+    } finally {
+      setIngestingMitm(false)
     }
   }
 
   const handleExportCompliance = async (standard: 'soc2' | 'mlps2') => {
+    setExportingStd(standard)
     try {
       const pack = await api.getCompliancePack(standard)
       const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' })
@@ -361,29 +410,37 @@ export function EngagementWorkspacePage() {
       a.href = url
       a.download = `suvex2-compliance-${standard}.json`
       a.click()
-      URL.revokeObjectURL(url)
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       push(`已导出 ${pack.standardName} 合规证据包`, 'success')
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '导出合规证据包失败', 'error')
+    } finally {
+      setExportingStd(null)
     }
   }
 
   const handleRunCiGate = async () => {
+    setRunningCiGate(true)
     try {
       const res = await api.runBenchmarkCiGate([], modelRoi?.totalCostUsd || 0)
       setCiGateRes(res)
       push(res.gatePassed ? '12 靶场 CI 门禁与 IPI 防线通过' : '基准门禁未通过', res.gatePassed ? 'success' : 'error')
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '基准门禁执行失败', 'error')
+    } finally {
+      setRunningCiGate(false)
     }
   }
 
   const handlePreviewRoute = async (stage: string) => {
+    setRoutingStage(true)
     try {
       const res = await api.routeModel(stage, 'balanced', stage === 'stuck' ? 5 : 0)
       setRouteRes(res)
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '模型路由查询失败', 'error')
+    } finally {
+      setRoutingStage(false)
     }
   }
 
@@ -513,16 +570,6 @@ export function EngagementWorkspacePage() {
                 注入
               </Button>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {['cross_auth_matrix', 'pty_open', 'verify_http', 'stage_oob', 'IPI Guard'].map((tool) => (
-                <span
-                  key={tool}
-                  className="rounded-md border border-line bg-subtle px-2 py-0.5 font-mono text-[11px] text-ink-secondary"
-                >
-                  {tool}
-                </span>
-              ))}
-            </div>
           </Card>
 
           <Card className="space-y-3 p-5 lg:col-span-5">
@@ -630,7 +677,7 @@ export function EngagementWorkspacePage() {
                             )
                           }
                           className={cn(
-                            'rounded-md border px-2 py-0.5 font-mono text-[10.5px]',
+                            'shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-[10.5px]',
                             checked
                               ? 'border-accent bg-accent-soft text-accent-ink'
                               : 'border-line bg-subtle text-ink-secondary',
@@ -693,10 +740,10 @@ export function EngagementWorkspacePage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge className={SEVERITY_META[f.severity]?.badge}>
-                      {SEVERITY_META[f.severity]?.label}
+                      {SEVERITY_META[f.severity]?.label ?? f.severity}
                     </Badge>
                     <Badge className={FINDING_STATUS_META[f.status]?.badge}>
-                      {FINDING_STATUS_META[f.status]?.label}
+                      {FINDING_STATUS_META[f.status]?.label ?? f.status}
                     </Badge>
                     <span className="truncate font-medium text-ink">{f.title}</span>
                   </div>
@@ -729,25 +776,25 @@ export function EngagementWorkspacePage() {
         <div className="space-y-4">
           <div className="grid gap-4 lg:grid-cols-12">
             <Card className="space-y-3 p-5 lg:col-span-7">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <Terminal className="h-4 w-4 text-accent" />
                   容器快捷终端 & 交互 PTY
                 </h2>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Input
                     value={ptyName}
                     onChange={(e) => setPtyName(e.target.value)}
                     placeholder="pty 名"
                     className="h-7 w-24 font-mono text-[11px]"
                   />
-                  <Button size="sm" variant="secondary" loading={ptyBusy} disabled={!activeSession} onClick={() => void handlePty('open')}>
+                  <Button size="sm" variant="secondary" loading={ptyBusyAction === 'open'} disabled={!activeSession || ptyBusyAction !== null} onClick={() => void handlePty('open')}>
                     开启 PTY
                   </Button>
-                  <Button size="sm" variant="secondary" loading={ptyBusy} disabled={!activeSession} onClick={() => void handlePty('read')}>
+                  <Button size="sm" variant="secondary" loading={ptyBusyAction === 'read'} disabled={!activeSession || ptyBusyAction !== null} onClick={() => void handlePty('read')}>
                     读屏
                   </Button>
-                  <Button size="sm" variant="ghost" loading={ptyBusy} disabled={!activeSession} onClick={() => void handlePty('close')}>
+                  <Button size="sm" variant="ghost" loading={ptyBusyAction === 'close'} disabled={!activeSession || ptyBusyAction !== null} onClick={() => void handlePty('close')}>
                     关闭
                   </Button>
                 </div>
@@ -776,7 +823,7 @@ export function EngagementWorkspacePage() {
                   placeholder="向持久 PTY 发送按键/命令（gdb / ssh / nc）…"
                   className="font-mono text-xs"
                 />
-                <Button size="sm" variant="secondary" loading={ptyBusy} disabled={!activeSession} onClick={() => void handlePty('send')}>
+                <Button size="sm" variant="secondary" loading={ptyBusyAction === 'send'} disabled={!activeSession || ptyBusyAction !== null} onClick={() => void handlePty('send')}>
                   发送 PTY
                 </Button>
               </div>
@@ -817,12 +864,6 @@ export function EngagementWorkspacePage() {
               ) : (
                 <p className="py-6 text-xs text-ink-muted">点击「签发探针」生成带 TTL 的带外回调地址。</p>
               )}
-              <div className="border-t border-line pt-2 text-[11px] text-ink-muted">
-                <span className="inline-flex items-center gap-1">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  回调头自动脱敏 · Egress Scope 防护
-                </span>
-              </div>
             </Card>
           </div>
 
@@ -837,19 +878,19 @@ export function EngagementWorkspacePage() {
                   placeholder="目标标识（用于入图）"
                   className="h-8 w-52 text-xs"
                 />
-                <Button size="sm" variant="secondary" disabled={!activeSession} onClick={() => void handleLoadMitm()}>
+                <Button size="sm" variant="secondary" loading={loadingMitm} disabled={!activeSession} onClick={() => void handleLoadMitm()}>
                   <RefreshCw className="h-3.5 w-3.5" />
                   拉取流量
                 </Button>
-                <Button size="sm" variant="accent" disabled={!activeSession} onClick={() => void handleIngestMitm()}>
+                <Button size="sm" variant="accent" loading={ingestingMitm} disabled={!activeSession} onClick={() => void handleIngestMitm()}>
                   自动入图
                 </Button>
               </div>
             </div>
             {mitmFlows.length > 0 ? (
               <div className="max-h-52 space-y-1 overflow-auto font-mono text-[11px]">
-                {mitmFlows.map((fl) => (
-                  <div key={fl.id} className="flex items-center justify-between gap-2 rounded border border-line bg-subtle/40 px-2.5 py-1.5">
+                {mitmFlows.map((fl, idx) => (
+                  <div key={fl.id || `${fl.method}-${fl.path}-${idx}`} className="flex items-center justify-between gap-2 rounded border border-line bg-subtle/40 px-2.5 py-1.5">
                     <span className="truncate text-ink">
                       <span className="font-semibold text-accent-ink">{fl.method}</span> {fl.path}
                     </span>
@@ -871,7 +912,6 @@ export function EngagementWorkspacePage() {
             <Card className="space-y-3 p-5 lg:col-span-6">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-ink">攻防经验召回</h2>
-                <span className="font-mono text-[11px] text-ink-muted">POST /api/v1/mcp</span>
               </div>
               <div className="flex gap-2">
                 <Input
@@ -912,7 +952,7 @@ export function EngagementWorkspacePage() {
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-ink">模型成本效能（30 天）</h2>
                 <Badge className="shrink-0 whitespace-nowrap">
-                  ${modelRoi?.totalCostUsd.toFixed(4) ?? '0.0000'}
+                  ${modelRoi?.totalCostUsd?.toFixed(4) ?? '0.0000'}
                 </Badge>
               </div>
               {modelRoi && modelRoi.models.length > 0 ? (
@@ -996,12 +1036,12 @@ export function EngagementWorkspacePage() {
                   </Badge>
                 </div>
                 <div className="grid gap-2 md:grid-cols-3">
-                  {prResult.planSteps.map((s) => (
+                  {(prResult.planSteps ?? []).map((s) => (
                     <div key={s.id} className="rounded border border-line bg-surface p-2.5">
                       <p className="font-medium text-ink">{s.title}</p>
                       <p className="mt-1 text-[11px] text-ink-secondary">{s.rationale}</p>
                       <p className="mt-1 font-mono text-[10.5px] text-accent-ink">
-                        {s.tools.join(', ')}
+                        {(s.tools ?? []).join(', ')}
                       </p>
                     </div>
                   ))}
@@ -1020,16 +1060,16 @@ export function EngagementWorkspacePage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-ink">合规交付 · 模型路由 · 回归基准门禁</h2>
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="secondary" onClick={() => void handleExportCompliance('soc2')}>
+                <Button size="sm" variant="secondary" loading={exportingStd === 'soc2'} onClick={() => void handleExportCompliance('soc2')}>
                   导出 SOC 2 证据包
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => void handleExportCompliance('mlps2')}>
+                <Button size="sm" variant="secondary" loading={exportingStd === 'mlps2'} onClick={() => void handleExportCompliance('mlps2')}>
                   导出等保 2.0 证据包
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => void handlePreviewRoute('stuck')}>
+                <Button size="sm" variant="secondary" loading={routingStage} onClick={() => void handlePreviewRoute('stuck')}>
                   锦标赛选模模拟
                 </Button>
-                <Button size="sm" variant="accent" onClick={() => void handleRunCiGate()}>
+                <Button size="sm" variant="accent" loading={runningCiGate} onClick={() => void handleRunCiGate()}>
                   12 靶场 CI 门禁自检
                 </Button>
               </div>
@@ -1038,18 +1078,30 @@ export function EngagementWorkspacePage() {
               <div className="grid gap-2 md:grid-cols-2 text-xs">
                 {routeRes && (
                   <div className="rounded-lg border border-line bg-subtle/40 p-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-mono font-semibold text-ink">{routeRes.strategy}</span>
                       <Badge>{routeRes.tournament ? '双模赛跑' : '单模级联'}</Badge>
                     </div>
                     <p className="mt-1 text-ink-secondary">{routeRes.reason}</p>
+                    {(routeRes.primary || routeRes.challenger) && (
+                      <p className="mt-1 font-mono text-[10.5px] text-ink-muted">
+                        主: {routeRes.primary?.model ?? '—'}
+                        {routeRes.challenger ? ` · 挑战: ${routeRes.challenger.model}` : ''}
+                      </p>
+                    )}
                   </div>
                 )}
                 {ciGateRes && (
                   <div className="rounded-lg border border-line bg-subtle/40 p-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-ink">12 靶场回归门禁</span>
-                      <Badge className={ciGateRes.gatePassed ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : undefined}>
+                      <Badge
+                        className={
+                          ciGateRes.gatePassed
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            : 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                        }
+                      >
                         {ciGateRes.gatePassed ? 'PASS' : 'FAIL'}
                       </Badge>
                     </div>

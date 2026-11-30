@@ -160,6 +160,7 @@ def create_session(
         db,
         created_by=_owner(identity),
         title=payload.title,
+        project=payload.project,
         persona=payload.persona,
     )
     db.commit()
@@ -1946,14 +1947,14 @@ def list_mitm_flows(
     method: str = "",
     limit: int = 50,
 ) -> dict:
-    from app.chat import mitm_proxy, workspace
+    from app.chat import mitm_proxy
 
     session = service.get_session_or_404(
         db, session_id=session_id, created_by=_owner(identity)
     )
-    flows_path = workspace.persist_dir(session.id) / ".mitm" / "flows.jsonl"
+    flows_path = chat_workspaces._session_dir(session.id) / ".mitm" / "flows.jsonl"
     flows = mitm_proxy.load_flows(flows_path, limit=300)
-    matched = mitm_proxy.search_flows(flows, query=q, method=method, limit=limit)
+    matched = mitm_proxy.search_flows(flows, query=q, method=method, limit=max(1, min(limit, 200)))
     return {"sessionId": session.id, "total": len(flows), "items": matched}
 
 
@@ -1964,8 +1965,11 @@ def ingest_mitm_flows(
     db: DbSession,
     identity: Reader,
 ) -> dict:
-    from app.chat import mitm_proxy, workspace
+    from app.chat import mitm_proxy
+    from app.core.security import scope_allows
 
+    if not scope_allows(identity.scopes, "scan"):
+        raise ApiError.forbidden("导入 MITM 流量至攻击图谱需要 scan 权限。")
     session = service.get_session_or_404(
         db, session_id=session_id, created_by=_owner(identity)
     )
@@ -1974,7 +1978,7 @@ def ingest_mitm_flows(
         raise ApiError.validation("缺少 target 字段", {"target": "请输入目标资产标识"})
     flows = payload.get("flows")
     if not isinstance(flows, list):
-        flows_path = workspace.persist_dir(session.id) / ".mitm" / "flows.jsonl"
+        flows_path = chat_workspaces._session_dir(session.id) / ".mitm" / "flows.jsonl"
         flows = mitm_proxy.load_flows(flows_path, limit=300)
     counts = mitm_proxy.ingest_flows_to_attack_graph(db, target=target, flows=flows)
     return {"sessionId": session.id, "target": target, **counts}
@@ -1998,14 +2002,14 @@ async def session_pty_action(
         db, session_id=session_id, created_by=_owner(identity)
     )
     action = str(payload.get("action") or "read").strip().lower()
-    pty_name = str(payload.get("name") or "main").strip()
+    pty_name = str(payload.get("ptyId") or payload.get("name") or "main").strip()
     ctx = SimpleNamespace(db=db, session=session, identity=identity)
     if action == "open":
         cmd = str(payload.get("command") or "bash")
         blocked = chat_scope.reject_reason(ctx, text=cmd, tool="pty_open")
         if blocked:
             raise ApiError.validation(blocked)
-        out = await pty_manager.tool_pty_open(ctx, {"name": pty_name, "command": cmd})
+        out = await pty_manager.tool_pty_open(ctx, {"pty_id": pty_name, "name": pty_name, "command": cmd})
     elif action == "send":
         text_in = str(payload.get("input") or "")
         blocked = chat_scope.reject_reason(ctx, text=text_in, tool="pty_send")
@@ -2013,13 +2017,17 @@ async def session_pty_action(
             raise ApiError.validation(blocked)
         out = await pty_manager.tool_pty_send(
             ctx,
-            {"name": pty_name, "input": text_in, "enter": bool(payload.get("enter", True))},
+            {"pty_id": pty_name, "name": pty_name, "input": text_in, "enter": bool(payload.get("enter", True))},
         )
     elif action == "close":
-        out = await pty_manager.tool_pty_close(ctx, {"name": pty_name})
+        out = await pty_manager.tool_pty_close(ctx, {"pty_id": pty_name, "name": pty_name})
     else:
+        try:
+            read_lines = max(20, min(int(payload.get("lines") or 80), 500))
+        except (TypeError, ValueError):
+            raise ApiError.validation("lines 必须为整数。", {"lines": "请输入整数"})
         out = await pty_manager.tool_pty_read(
-            ctx, {"name": pty_name, "lines": int(payload.get("lines") or 80)}
+            ctx, {"pty_id": pty_name, "name": pty_name, "lines": read_lines}
         )
     return {"sessionId": session.id, "action": action, "name": pty_name, "output": out}
 

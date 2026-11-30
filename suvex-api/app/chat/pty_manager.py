@@ -96,7 +96,7 @@ async def tool_pty_send(ctx: Any, args: dict[str, Any]) -> str:
     from app.chat import sandbox as chat_sandbox
     from app.chat import scope as chat_scope
 
-    pty_id = _safe_id(args.get("pty_id"))
+    pty_id = _safe_id(args.get("pty_id") or args.get("name"))
     data = str(args.get("input") if args.get("input") is not None else args.get("text") or "")
     enter = bool(args.get("enter", True))
     wait_s = max(0.1, min(float(args.get("wait_seconds") or 0.6), 15.0))
@@ -144,7 +144,7 @@ async def tool_pty_read(ctx: Any, args: dict[str, Any]) -> str:
     """读取持久化 PTY 最近 N 行屏幕缓冲。"""
     from app.chat import sandbox as chat_sandbox
 
-    pty_id = _safe_id(args.get("pty_id"))
+    pty_id = _safe_id(args.get("pty_id") or args.get("name"))
     lines = max(20, min(int(args.get("lines") or 120), 500))
     session_id = getattr(getattr(ctx, "session", None), "id", "default")
     with _LOCK:
@@ -168,7 +168,7 @@ async def tool_pty_close(ctx: Any, args: dict[str, Any]) -> str:
     """关闭并清理持久化 PTY 会话。"""
     from app.chat import sandbox as chat_sandbox
 
-    pty_id = _safe_id(args.get("pty_id"))
+    pty_id = _safe_id(args.get("pty_id") or args.get("name"))
     session_id = getattr(getattr(ctx, "session", None), "id", "default")
     with _LOCK:
         tmux_sess = _ACTIVE_PTYS.pop((session_id, pty_id), None) or _tmux_name(pty_id)

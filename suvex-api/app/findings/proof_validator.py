@@ -155,6 +155,12 @@ def validate_proof_bundle_shape(bundle: dict[str, Any]) -> dict[str, Any]:
     return {**bundle, "kind": kind}
 
 
+def _sandbox_image_name() -> str:
+    from app.kernel import runner as kernel_runner
+
+    return getattr(kernel_runner, "IMAGE_BASE", None) or "suvex-sandbox"
+
+
 def _default_browser_dom_runner(
     *,
     url: str,
@@ -164,27 +170,32 @@ def _default_browser_dom_runner(
 ) -> tuple[bool, str]:
     """在隔离沙箱无头浏览器中打开目标 URL 并断言无害 DOM Canary（0 LLM Token）。"""
     import json as _json
+    import shlex
     import subprocess
 
-    script = (
-        "import json, sys; "
-        "from playwright.sync_api import sync_playwright; "
-        f"url={url!r}; expr={assert_expr!r}; exp_txt={expect_text!r}; "
-        "with sync_playwright() as p: "
-        "  b=p.chromium.launch(headless=True, args=['--no-sandbox']); "
-        "  page=b.new_page(); page.goto(url, wait_until='domcontentloaded', timeout=15000); "
-        "  val=bool(page.evaluate(expr)) if expr else False; "
-        "  body=page.content()[:4000]; "
-        "  ok=val or (bool(exp_txt) and exp_txt in body); "
-        "  print(json.dumps({'ok': ok, 'expr': val, 'title': page.title()[:120]})); "
-        "  b.close()"
+    from app.core import netguard
+
+    # 确定性防 SSRF：即便 scope_guard 关闭，也拒绝元数据/私网地址
+    try:
+        netguard.check_url(url)
+    except Exception as exc:  # noqa: BLE001
+        return False, f"URL 被 netguard 阻断: {exc}"
+
+    image = _sandbox_image_name()
+    shell_cmd = (
+        f"agent-browser open {shlex.quote(url)} --timeout 15000 >/dev/null 2>&1 && "
+        f"EXPR_RES=$(agent-browser eval {shlex.quote(assert_expr)} 2>/dev/null || echo 'false') && "
+        f"BODY=$(agent-browser eval 'document.documentElement.outerHTML.slice(0,4000)' 2>/dev/null || echo '') && "
+        f"python3 -c \"import json,sys; exp={expect_text!r}; expr_raw=sys.argv[1].strip().lower(); "
+        f"body=sys.argv[2]; val=expr_raw in ('true','1'); ok=val or (bool(exp) and exp in body); "
+        f"print(json.dumps({{'ok': ok, 'expr': val}}))\" \"$EXPR_RES\" \"$BODY\""
     )
     try:
         proc = subprocess.run(
             [
                 "docker", "run", "--rm", "--network", "suvex-pentest",
                 "--memory", "512m", "--cpus", "1",
-                "suvex-sandbox:latest", "python3", "-c", script,
+                image, "bash", "-lc", shell_cmd,
             ],
             capture_output=True,
             text=True,
@@ -212,12 +223,13 @@ def _default_sandbox_script_runner(
     """在一次性隔离容器内运行确定性校验脚本并断言退出码与输出标记（0 LLM Token）。"""
     import subprocess
 
+    image = _sandbox_image_name()
     net_arg = "suvex-pentest" if network == "pentest" else "none"
     cmd = [
         "docker", "run", "--rm", "--read-only",
         "--network", net_arg,
         "--memory", "256m", "--cpus", "0.5",
-        "suvex-sandbox:latest", interpreter, "-c", script,
+        image, interpreter, "-c", script,
     ]
     try:
         proc = subprocess.run(
@@ -265,34 +277,50 @@ def run_proof_bundle(
     if kind == "http_replay":
         spec = _spec_from_dict(bundle)
         _check_scope_if_enabled(db, [spec.url])
-        outcome = validators.replay(
-            spec,
-            attempts=max(2, min(int(bundle.get("attempts") or 2), 5)),
-            markers=markers,
-            client_factory=factory,
-        )
-        passed, confidence, summary, evidence = (
-            outcome.passed,
-            outcome.confidence,
-            outcome.summary,
-            outcome.evidence,
-        )
+        try:
+            outcome = validators.replay(
+                spec,
+                attempts=max(2, min(int(bundle.get("attempts") or 2), 5)),
+                markers=markers,
+                client_factory=factory,
+            )
+            passed, confidence, summary, evidence = (
+                outcome.passed,
+                outcome.confidence,
+                outcome.summary,
+                outcome.evidence,
+            )
+        except Exception as exc:  # noqa: BLE001
+            passed, confidence, summary, evidence = (
+                False,
+                "low",
+                f"HTTP 重放异常：{type(exc).__name__}",
+                str(exc)[:400],
+            )
     elif kind == "cross_identity_diff":
         ctrl_spec = _spec_from_dict(bundle["control"])
         exp_spec = _spec_from_dict(bundle["experiment"])
         _check_scope_if_enabled(db, [ctrl_spec.url, exp_spec.url])
-        outcome = validators.differential(
-            ctrl_spec,
-            exp_spec,
-            markers=markers,
-            client_factory=factory,
-        )
-        passed, confidence, summary, evidence = (
-            outcome.passed,
-            outcome.confidence,
-            outcome.summary,
-            outcome.evidence,
-        )
+        try:
+            outcome = validators.differential(
+                ctrl_spec,
+                exp_spec,
+                markers=markers,
+                client_factory=factory,
+            )
+            passed, confidence, summary, evidence = (
+                outcome.passed,
+                outcome.confidence,
+                outcome.summary,
+                outcome.evidence,
+            )
+        except Exception as exc:  # noqa: BLE001
+            passed, confidence, summary, evidence = (
+                False,
+                "low",
+                f"双身份差分重放异常：{type(exc).__name__}",
+                str(exc)[:400],
+            )
     elif kind == "browser_dom_assert":
         url = str(bundle["url"]).strip()
         _check_scope_if_enabled(db, [url])
@@ -318,6 +346,17 @@ def run_proof_bundle(
         net = str(bundle.get("network") or "none")
         if bundle.get("targetUrl"):
             _check_scope_if_enabled(db, [str(bundle["targetUrl"])])
+        if net == "pentest" and get_settings().chat_shell_scope_guard:
+            from types import SimpleNamespace
+            from app.chat import scope as chat_scope
+
+            blocked = chat_scope.reject_reason(
+                SimpleNamespace(db=db, session=None, identity=None),
+                text=script,
+                tool="sandbox_script",
+            )
+            if blocked:
+                raise ApiError.target_not_authorized(blocked)
         runner = script_runner or _default_sandbox_script_runner
         passed, evidence = runner(
             script=script,

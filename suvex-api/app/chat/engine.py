@@ -5109,6 +5109,13 @@ async def run_turn(
             )
             return result
 
+        # Wave 1：追踪本回合历史工具输出命中的 IPI 信号，驱动 Plan-Drift 敏感工具审批熔断
+        recent_ipi_signals: list[str] = []
+        for _prev in reversed(chat_service.list_messages(db, session.id)):
+            if _prev.role == "tool" and _prev.content:
+                recent_ipi_signals = list(ipi_guard.detect_ipi_signals(_prev.content))
+                break
+
         for name, args in actions:
             if interrupt_bus.stop_requested(session.id):
                 result.stopped = True
@@ -5125,7 +5132,9 @@ async def run_turn(
             #   工具会让界面上同时挂起多个确认框，而且它们的顺序取决于
             #   模型而不是用户。停下来，等用户决定，由 `resume_approved`
             #   接着跑。
-            if _must_approve(session, name, gate_on):
+            if _must_approve(
+                session, name, gate_on, prior_ipi_signals=recent_ipi_signals, args=args
+            ):
                 pending = chat_service.mark_awaiting_approval(
                     db, session=session, tool_name=name, tool_args=args
                 )
@@ -5183,6 +5192,7 @@ async def run_turn(
             )
             tool_elapsed_ms = int((time.perf_counter() - tool_started) * 1000)
             tools_used += 1
+            recent_ipi_signals = list(ipi_guard.detect_ipi_signals(output or ""))
             # ★ v1.87 + v2.2：计划打回与工具纠偏额度都是**连续**额度，不是整轮总额。
             #   长多题会话里每成功执行一次真实工具，说明推进正常，连续纠偏计数清零，
             #   避免 60+ 轮任务在第 8 次偶发漏 tool_call 后失去保护。
@@ -5788,12 +5798,20 @@ async def resume_approved(
                 )
             return result
 
+        resume_ipi_signals: list[str] = []
+        for _prev in reversed(chat_service.list_messages(db, session.id)):
+            if _prev.role == "tool" and _prev.content:
+                resume_ipi_signals = list(ipi_guard.detect_ipi_signals(_prev.content))
+                break
+
         for name, args in actions:
             if interrupt_bus.stop_requested(session.id):
                 result.stopped = True
                 interrupt_bus.clear(session.id)
                 return result
-            if _must_approve(session, name, gate_on):
+            if _must_approve(
+                session, name, gate_on, prior_ipi_signals=resume_ipi_signals, args=args
+            ):
                 pending = chat_service.mark_awaiting_approval(
                     db, session=session, tool_name=name, tool_args=args
                 )
@@ -5806,6 +5824,7 @@ async def resume_approved(
             tool_output, tool_failed = await _execute_tool(ctx, name, args)
             tool_elapsed_ms = int((time.perf_counter() - tool_started) * 1000)
             tools_used += 1
+            resume_ipi_signals = list(ipi_guard.detect_ipi_signals(tool_output or ""))
             tool_message = chat_service.append_tool_message(
                 db,
                 session=session,

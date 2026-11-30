@@ -413,7 +413,7 @@ export function OverviewPage() {
               <TactileAppIcon variant="overview" size={48} />
               <div className="min-w-0">
                 <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-accent">
-                  Operations Briefing · Suvex 2.1
+                  Operations Briefing · Suvex 2.4
                 </p>
                 <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-ink">
                   <span className="kinetic-gradient-text">全局态势总览</span>

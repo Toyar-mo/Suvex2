@@ -355,3 +355,34 @@ class TestWave4WebhookComplianceAndBenchmark:
         assert g_body["planDriftBlockRate"] == 1.0
         assert g_body["gatePassed"] is True
         assert g_body["usdPerVerifiedFinding"] == 0.21
+
+    def test_v24_audit_regressions_mitm_route_project_404_and_pty_name(
+        self, ready_client: TestClient
+    ) -> None:
+        # 1. POST /chat/sessions preserves `project` and GET mitm/flows returns 200 (no ImportError)
+        sess = ready_client.post(
+            "/api/v1/chat/sessions",
+            json={"title": "audit-mitm", "project": "tenant-alpha"},
+        )
+        assert sess.status_code == 201, sess.text
+        s_body = sess.json()
+        assert s_body["project"] == "tenant-alpha"
+        sid = s_body["id"]
+
+        flows = ready_client.get(f"/api/v1/chat/sessions/{sid}/mitm/flows")
+        assert flows.status_code == 200, flows.text
+        assert flows.json()["sessionId"] == sid
+        assert flows.json()["items"] == []
+
+        # 2. Nonexistent project returns 404 (not unhandled FK 500)
+        missing = ready_client.post(
+            "/api/v1/projects/proj_does_not_exist/members",
+            json={"userId": "u_1", "role": "analyst"},
+        )
+        assert missing.status_code == 404, missing.text
+
+        # 3. PTY manager accepts `name` alias consistently (no random pty_id drift)
+        from app.chat import pty_manager
+
+        assert pty_manager._safe_id("main") == "main"
+        assert pty_manager._tmux_name("main") == "svx_main"

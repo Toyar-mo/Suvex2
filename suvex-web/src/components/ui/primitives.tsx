@@ -393,14 +393,18 @@ export function PageHeader({
   title,
   description,
   actions,
+  moduleId,
 }: {
   eyebrow?: string
   title: string
   description?: string
   actions?: ReactNode
+  moduleId?: string
 }) {
   const { pathname } = useLocation()
-  const navItem = NAV_ITEMS.find((item) => isNavActive(item, pathname))
+  const navItem =
+    (moduleId ? NAV_ITEMS.find((item) => item.id === moduleId) : undefined) ||
+    NAV_ITEMS.find((item) => isNavActive(item, pathname))
   const modTheme = (navItem && MODULE_THEMES[navItem.id]) || MODULE_THEMES.overview
 
   return (

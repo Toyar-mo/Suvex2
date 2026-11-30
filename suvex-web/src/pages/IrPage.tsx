@@ -177,6 +177,7 @@ export function IrPage() {
   return (
     <div>
       <PageHeader
+        moduleId="ir"
         eyebrow="Incident Response & Forensics"
         title="应急响应复盘"
         description="上传日志包、流量抓包或磁盘取证证据，无需绑定外部赛题平台，由自治智能体还原入侵时间线并输出处置工单。"

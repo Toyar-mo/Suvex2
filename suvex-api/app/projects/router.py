@@ -86,6 +86,8 @@ def create_project(payload: dict, identity: ScanDep, db: DbDep) -> dict:
 
 @router.post("/{project_id}/members", status_code=201, summary="配置项目 4 级 RBAC 成员角色")
 def set_member_role(project_id: str, payload: dict, identity: ScanDep, db: DbDep) -> dict:
+    if db.get(Project, project_id) is None:
+        raise ApiError.not_found("项目")
     service.require_project_role(db, project_id=project_id, identity=identity, min_role="admin")
     uid = str(payload.get("userId") or "").strip()
     role = str(payload.get("role") or "analyst").strip().lower()
@@ -104,15 +106,29 @@ def list_asset_entities(
     projectId: Annotated[str | None, Query(max_length=64)] = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
 ) -> list[dict]:
+    from app.core.security import scope_allows
+
+    allowed_ids: list[str] | None = None
     if projectId:
+        if db.get(Project, projectId) is None:
+            raise ApiError.not_found("项目")
         service.require_project_role(db, project_id=projectId, identity=identity, min_role="viewer")
-    return [_ser_asset(a) for a in service.list_asset_entities(db, project_id=projectId, limit=limit)]
+    elif not scope_allows(identity.scopes, "admin"):
+        allowed_ids = [p.id for p in service.list_projects_for_identity(db, identity)]
+    return [
+        _ser_asset(a)
+        for a in service.list_asset_entities(
+            db, project_id=projectId, allowed_project_ids=allowed_ids, limit=limit
+        )
+    ]
 
 
 @router.post("/assets/entities", status_code=201, summary="登记或更新物理资产实体")
 def upsert_asset_entity(payload: dict, identity: ScanDep, db: DbDep) -> dict:
     project_id = payload.get("projectId") or None
     if project_id:
+        if db.get(Project, str(project_id)) is None:
+            raise ApiError.not_found("项目")
         service.require_project_role(db, project_id=str(project_id), identity=identity, min_role="operator")
     target = str(payload.get("target") or "").strip()
     if not target:
@@ -134,6 +150,8 @@ def upsert_asset_entity(payload: dict, identity: ScanDep, db: DbDep) -> dict:
 def create_run(payload: dict, identity: ScanDep, db: DbDep) -> dict:
     project_id = payload.get("projectId") or None
     if project_id:
+        if db.get(Project, str(project_id)) is None:
+            raise ApiError.not_found("项目")
         service.require_project_role(db, project_id=str(project_id), identity=identity, min_role="operator")
     row = service.create_execution_run(
         db,

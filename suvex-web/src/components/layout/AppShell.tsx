@@ -55,7 +55,10 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const [cmdOpen, setCmdOpen] = useState(false)
   const [approvalsOpen, setApprovalsOpen] = useState(false)
   const [pendingApprovals, setPendingApprovals] = useState<ChatApprovalOut[]>([])
-  const [decidingId, setDecidingId] = useState<string | null>(null)
+  const [approvalsLoading, setApprovalsLoading] = useState(false)
+  const [approvalsError, setApprovalsError] = useState<string | null>(null)
+  const [decidingAction, setDecidingAction] = useState<{ id: string; approve: boolean } | null>(null)
+  const mountedRef = useRef(true)
   const navRef = useRef<HTMLElement | null>(null)
   const [indicator, setIndicator] = useState<{ top: number; height: number; visible: boolean }>({
     top: 0,
@@ -109,33 +112,61 @@ export function AppShell({ children }: { children?: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const loadPendingApprovals = async () => {
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const loadPendingApprovals = async (showSpinner = false) => {
+    if (!user) return
+    if (showSpinner) {
+      setApprovalsLoading(true)
+      setApprovalsError(null)
+    }
     try {
       const rows = await api.listApprovals('pending', 30)
-      setPendingApprovals(rows)
-    } catch {
-      // ignore background poll errors
+      if (!mountedRef.current) return
+      setPendingApprovals(Array.isArray(rows) ? rows : [])
+      setApprovalsError(null)
+    } catch (err) {
+      if (!mountedRef.current) return
+      if (showSpinner) {
+        setApprovalsError(err instanceof ApiClientError ? err.message : '加载待审批队列失败')
+      }
+    } finally {
+      if (mountedRef.current && showSpinner) setApprovalsLoading(false)
     }
   }
 
   useEffect(() => {
-    void loadPendingApprovals()
+    if (!user) return
+    void loadPendingApprovals(false)
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void loadPendingApprovals()
+      if (document.visibilityState === 'visible') void loadPendingApprovals(false)
     }, 30000)
     return () => window.clearInterval(timer)
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.username])
+
+  const openApprovalsDrawer = () => {
+    setApprovalsOpen(true)
+    void loadPendingApprovals(true)
+  }
 
   const handleQuickApprove = async (item: ChatApprovalOut, approve: boolean) => {
-    setDecidingId(item.id)
+    setDecidingAction({ id: item.id, approve })
     try {
       await api.approveChatTool(item.sessionId, item.id, approve)
+      if (!mountedRef.current) return
+      setPendingApprovals((prev) => prev.filter((row) => row.id !== item.id))
       push(approve ? `已批准 ${item.toolName}` : `已拒绝 ${item.toolName}`, 'success')
-      await loadPendingApprovals()
+      void loadPendingApprovals(false)
     } catch (err) {
       push(err instanceof ApiClientError ? err.message : '审批操作失败', 'error')
     } finally {
-      setDecidingId(null)
+      if (mountedRef.current) setDecidingAction(null)
     }
   }
 
@@ -340,6 +371,19 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <div className="flex flex-col items-center gap-1.5">
               <button
                 type="button"
+                onClick={openApprovalsDrawer}
+                className="relative rounded-lg p-2 text-ink-muted transition-colors hover:bg-wash hover:text-ink active:scale-95"
+                title="待审批队列"
+              >
+                <Bell className="h-4 w-4" />
+                {pendingApprovals.length > 0 && (
+                  <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] font-semibold text-white">
+                    {pendingApprovals.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => setCollapsed(false)}
                 className="rounded-lg p-2 text-ink-muted transition-colors hover:bg-wash hover:text-ink active:scale-95"
                 title="展开侧栏"
@@ -369,10 +413,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      setApprovalsOpen(true)
-                      void loadPendingApprovals()
-                    }}
+                    onClick={openApprovalsDrawer}
                     className="relative rounded-md p-1.5 text-ink-muted transition-all hover:bg-wash hover:text-ink active:scale-90"
                     title="待审批队列"
                   >
@@ -466,6 +507,19 @@ export function AppShell({ children }: { children?: ReactNode }) {
           <div className="flex items-center gap-1">
             <button
               type="button"
+              onClick={openApprovalsDrawer}
+              className="relative rounded-lg p-1.5 text-ink-secondary hover:bg-wash active:scale-95"
+              aria-label="待审批队列"
+            >
+              <Bell className="h-4 w-4" />
+              {pendingApprovals.length > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] font-semibold text-white">
+                  {pendingApprovals.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setCmdOpen(true)}
               className="rounded-lg p-1.5 text-ink-secondary hover:bg-wash active:scale-95"
               aria-label="快速跳转"
@@ -511,40 +565,59 @@ export function AppShell({ children }: { children?: ReactNode }) {
         title={`待审批队列 (${pendingApprovals.length})`}
       >
         <div className="space-y-3">
-          {pendingApprovals.length === 0 ? (
+          {approvalsLoading ? (
+            <p className="py-10 text-center text-xs text-ink-muted">正在加载待审批队列…</p>
+          ) : approvalsError ? (
+            <div className="space-y-2 py-8 text-center text-xs text-danger">
+              <p>{approvalsError}</p>
+              <Button size="sm" variant="secondary" onClick={() => void loadPendingApprovals(true)}>
+                重试
+              </Button>
+            </div>
+          ) : pendingApprovals.length === 0 ? (
             <p className="py-10 text-center text-xs text-ink-muted">当前无待审批的高危或 Plan-Drift 动作</p>
           ) : (
-            pendingApprovals.map((item) => (
-              <div key={item.id} className="space-y-2 rounded-lg border border-line bg-subtle/40 p-3 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-semibold text-ink">{item.toolName}</span>
-                  <Badge>{item.sessionTitle || item.sessionId.slice(0, 8)}</Badge>
+            pendingApprovals.map((item) => {
+              const hasArgs = item.toolArgs && Object.keys(item.toolArgs).length > 0
+              const busyRow = decidingAction?.id === item.id
+              return (
+                <div key={item.id} className="space-y-2 rounded-lg border border-line bg-subtle/40 p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate font-mono font-semibold text-ink">{item.toolName}</span>
+                    <Badge className="max-w-[140px] shrink-0 truncate whitespace-nowrap">
+                      {item.sessionTitle || item.sessionId.slice(0, 8)}
+                    </Badge>
+                  </div>
+                  {hasArgs && (
+                    <pre className="max-h-28 overflow-auto rounded border border-line bg-surface p-2 font-mono text-[10.5px] text-ink-secondary">
+                      {JSON.stringify(item.toolArgs, null, 2)}
+                    </pre>
+                  )}
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busyRow}
+                      loading={busyRow && decidingAction?.approve === false}
+                      onClick={() => void handleQuickApprove(item, false)}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      拒绝
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={busyRow}
+                      loading={busyRow && decidingAction?.approve === true}
+                      onClick={() => void handleQuickApprove(item, true)}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      批准执行
+                    </Button>
+                  </div>
                 </div>
-                <pre className="max-h-28 overflow-auto rounded border border-line bg-surface p-2 font-mono text-[10.5px] text-ink-secondary">
-                  {JSON.stringify(item.toolArgs, null, 2)}
-                </pre>
-                <div className="flex justify-end gap-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    loading={decidingId === item.id}
-                    onClick={() => void handleQuickApprove(item, false)}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    拒绝
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    loading={decidingId === item.id}
-                    onClick={() => void handleQuickApprove(item, true)}
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    批准执行
-                  </Button>
-                </div>
-              </div>
-            ))
+              )
+            })
           )}
         </div>
       </Drawer>

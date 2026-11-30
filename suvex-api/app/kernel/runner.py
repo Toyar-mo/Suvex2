@@ -2788,6 +2788,7 @@ class LlmGateway:
             tool_calls_from_message,
         )
 
+        started_at = time.monotonic()
         breaker = _llm_breaker()
         breaker_key = (self.label or self.model or "default")[:120]
         policy_failures = int(getattr(self.retry_policy, "breaker_failures", 5))
@@ -3003,6 +3004,8 @@ class LlmGateway:
 
         body = self._body(messages, system=system, tools=tools)
         body["stream"] = True
+        started_at = time.monotonic()
+        stream_last_usage: dict[str, Any] = {}
 
         from app.providers.retry import backoff_ms as _backoff_ms
 
@@ -3102,14 +3105,16 @@ class LlmGateway:
                 #   多解析一帧正文的成本可以接受（每帧只有一次字典取值）。
                 # ★ v1.92：流式用量通常在收尾帧（choices=[] + usage）。
                 #   与 finish_reason 同一条"可选 list 出口"的纪律：不改返回类型。
-                if usage_out is not None:
+                if sse_data:
                     try:
-                        frame = json.loads(sse_data) if sse_data else None
+                        frame = json.loads(sse_data)
                     except (TypeError, ValueError):
                         frame = None
                     usage = frame.get("usage") if isinstance(frame, dict) else None
                     if isinstance(usage, dict) and usage:
-                        usage_out.append(usage)
+                        stream_last_usage = usage
+                        if usage_out is not None:
+                            usage_out.append(usage)
                 if finish_reason is not None:
                     reason = stream_finish_reason(self.anthropic, sse_event, sse_data)
                     if reason:
@@ -3120,6 +3125,37 @@ class LlmGateway:
                     call = accumulated[index]
                     if call["name"] or call["arguments"]:
                         tool_calls.append(call)
+            try:
+                from app.playbooks.telemetry import emit_llm_trace
+
+                p_tok = int(
+                    stream_last_usage.get("prompt_tokens")
+                    or stream_last_usage.get("input_tokens")
+                    or 0
+                )
+                c_tok = int(
+                    stream_last_usage.get("completion_tokens")
+                    or stream_last_usage.get("output_tokens")
+                    or 0
+                )
+                cached_tok = int(
+                    stream_last_usage.get("cache_read_input_tokens")
+                    or (stream_last_usage.get("prompt_tokens_details") or {}).get("cached_tokens")
+                    or 0
+                )
+                emit_llm_trace(
+                    run_kind="chat_stream",
+                    run_id=None,
+                    provider_name=self.label or ("anthropic" if self.anthropic else "openai"),
+                    model_name=self.model,
+                    prompt_tokens=p_tok,
+                    completion_tokens=c_tok,
+                    cached_tokens=cached_tok,
+                    latency_ms=int((time.monotonic() - started_at) * 1000),
+                    status="ok",
+                )
+            except Exception:  # noqa: BLE001
+                pass
         finally:
             # 一定要关：`send(stream=True)` 不关会把连接留在池里不归还。
             await response.aclose()

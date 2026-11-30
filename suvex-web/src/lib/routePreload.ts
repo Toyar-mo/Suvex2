@@ -7,18 +7,19 @@ type LoaderFn = () => Promise<unknown>
 
 export const ROUTE_LOADERS: Record<string, LoaderFn> = {
   '/overview': () => import('@/pages/OverviewPage'),
+  '/engagements': () => import('@/pages/EngagementWorkspacePage'),
+  '/arena': () => import('@/pages/ArenaPage'),
   '/chat': () => import('@/pages/ChatPage'),
   '/scans': () => import('@/pages/ScansPage'),
   '/missions': () => import('@/pages/MissionsPage'),
   '/activity': () => import('@/pages/ActivityPage'),
-  '/intranet': () => import('@/pages/IntranetPage'),
   '/findings': () => import('@/pages/FindingsPage'),
   '/assets': () => import('@/pages/AssetsPage'),
   '/reports': () => import('@/pages/ReportsPage'),
   '/credentials': () => import('@/pages/CredentialsPage'),
   '/files': () => import('@/pages/FilesPage'),
-  '/ctf': () => import('@/pages/CtfPage'),
-  '/ir': () => import('@/pages/IrPage'),
+  '/ctf': () => import('@/pages/ArenaPage'),
+  '/ir': () => import('@/pages/ArenaPage'),
   '/schedules': () => import('@/pages/SchedulesPage'),
   '/tools': () => import('@/pages/ToolsPage'),
   '/skills': () => import('@/pages/SkillsPage'),
@@ -44,7 +45,7 @@ export function prefetchRoute(path: string): void {
 
 export function prefetchCoreRoutesOnIdle(): void {
   if (typeof window === 'undefined') return
-  const core = ['/overview', '/chat', '/ctf', '/activity']
+  const core = ['/overview', '/engagements', '/arena', '/chat']
   const run = () => {
     core.forEach((p, idx) => {
       window.setTimeout(() => prefetchRoute(p), idx * 240)

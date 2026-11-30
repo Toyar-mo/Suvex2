@@ -367,7 +367,9 @@ def reconcile_sandbox_ledger() -> int:
         with session_scope() as db:
             rows = list(
                 db.execute(
-                    select(SandboxInstance).where(SandboxInstance.status == "running")
+                    select(SandboxInstance).where(
+                        SandboxInstance.status.in_(("running", "warm"))
+                    )
                 ).scalars()
             )
             if not rows:
