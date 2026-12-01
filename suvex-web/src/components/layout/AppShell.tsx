@@ -3,7 +3,6 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
   Check,
-  ChevronDown,
   ChevronRight,
   LogOut,
   Menu,
@@ -271,8 +270,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
                     onFocus={() => prefetchRoute(item.path)}
                     title={isCompact ? item.label : undefined}
                     className={cn(
-                      'group relative flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-all duration-150 active:scale-[0.985]',
-                      isCompact ? 'justify-center p-2' : 'px-2.5 py-1.5',
+                      'group relative flex items-center gap-2.5 rounded-lg text-[13.5px] font-medium transition-all duration-150 active:scale-[0.985]',
+                      isCompact ? 'justify-center p-2' : 'px-2.5 py-2',
                       active
                         ? 'bg-surface text-ink shadow-editorial ring-1 ring-accent/25 dark:ring-line'
                         : 'text-ink-secondary hover:translate-x-[2px] hover:bg-wash/75 hover:text-ink',
@@ -301,67 +300,71 @@ export function AppShell({ children }: { children?: ReactNode }) {
               <button
                 type="button"
                 onClick={() => setMoreOpen((v) => !v)}
-                className="mb-1.5 flex w-full items-center justify-between rounded-md px-2 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-muted hover:bg-wash/60 hover:text-ink"
+                className="mb-1.5 flex w-full items-center justify-between rounded-md px-2 py-1 text-[11px] font-medium tracking-[0.06em] text-ink-muted transition-colors hover:bg-wash/60 hover:text-ink"
               >
                 <span>
                   专业子模块 ({NAV_ITEMS.filter((i) => i.tier !== 'primary').length})
                 </span>
-                {moreOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5" />
-                )}
+                <ChevronRight
+                  className={cn(
+                    'h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                    moreOpen && 'rotate-90',
+                  )}
+                />
               </button>
             )}
-            {(moreOpen || isCompact) &&
-              NAV_GROUPS.map((group) => {
-                const items = NAV_ITEMS.filter((i) => i.group === group.id && i.tier !== 'primary')
-                if (items.length === 0) return null
-                return (
-                  <div key={group.id} className="mt-2.5 first:mt-0">
-                    {!isCompact && (
-                      <p className="mb-1 px-2 text-[10px] font-medium tracking-[0.06em] text-ink-muted/80">
-                        {group.label}
-                      </p>
-                    )}
-                    <div className="space-y-0.5">
-                      {items.map((item) => {
-                        const active = isNavActive(item, pathname)
-                        const Icon = item.icon
-                        return (
-                          <Link
-                            key={item.id}
-                            to={item.path}
-                            data-nav-active={active ? 'true' : undefined}
-                            onMouseEnter={() => prefetchRoute(item.path)}
-                            onFocus={() => prefetchRoute(item.path)}
-                            title={isCompact ? item.label : undefined}
-                            className={cn(
-                              'group relative flex items-center gap-2.5 rounded-lg text-[12.5px] font-medium transition-all duration-150 active:scale-[0.985]',
-                              isCompact ? 'justify-center p-2' : 'px-2.5 py-1.5',
-                              active
-                                ? 'bg-surface text-ink shadow-editorial ring-1 ring-accent/25 dark:ring-line'
-                                : 'text-ink-secondary hover:translate-x-[2px] hover:bg-wash/75 hover:text-ink',
-                            )}
-                          >
-                            {active && isMobile && (
-                              <span className="absolute bottom-1.5 left-0 top-1.5 w-[2.5px] rounded-full bg-accent" />
-                            )}
-                            {active ? (
-                              <ModuleTactileIcon moduleId={item.id} icon={Icon} size="xs" />
-                            ) : (
-                              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] text-ink-muted transition-colors group-hover:bg-surface group-hover:text-ink">
-                                <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
-                              </span>
-                            )}
-                            {!isCompact && <span className="truncate">{item.label}</span>}
-                          </Link>
-                        )
-                      })}
+            <div className="suvex-accordion" data-open={moreOpen || isCompact ? 'true' : 'false'}>
+              <div>
+                {NAV_GROUPS.map((group) => {
+                  const items = NAV_ITEMS.filter((i) => i.group === group.id && i.tier !== 'primary')
+                  if (items.length === 0) return null
+                  return (
+                    <div key={group.id} className="mt-2.5 first:mt-0">
+                      {!isCompact && (
+                        <p className="mb-1 px-2 text-[10.5px] font-medium tracking-[0.05em] text-ink-muted/80">
+                          {group.label}
+                        </p>
+                      )}
+                      <div className="space-y-0.5">
+                        {items.map((item) => {
+                          const active = isNavActive(item, pathname)
+                          const Icon = item.icon
+                          return (
+                            <Link
+                              key={item.id}
+                              to={item.path}
+                              data-nav-active={active ? 'true' : undefined}
+                              onMouseEnter={() => prefetchRoute(item.path)}
+                              onFocus={() => prefetchRoute(item.path)}
+                              title={isCompact ? item.label : undefined}
+                              className={cn(
+                                'group relative flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-all duration-150 active:scale-[0.985]',
+                                isCompact ? 'justify-center p-2' : 'px-2.5 py-1.5',
+                                active
+                                  ? 'bg-surface text-ink shadow-editorial ring-1 ring-accent/25 dark:ring-line'
+                                  : 'text-ink-secondary hover:translate-x-[2px] hover:bg-wash/75 hover:text-ink',
+                              )}
+                            >
+                              {active && isMobile && (
+                                <span className="absolute bottom-1.5 left-0 top-1.5 w-[2.5px] rounded-full bg-accent" />
+                              )}
+                              {active ? (
+                                <ModuleTactileIcon moduleId={item.id} icon={Icon} size="xs" />
+                              ) : (
+                                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] text-ink-muted transition-colors group-hover:bg-surface group-hover:text-ink">
+                                  <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                                </span>
+                              )}
+                              {!isCompact && <span className="truncate">{item.label}</span>}
+                            </Link>
+                          )
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )
-              })}
+                  )
+                })}
+              </div>
+            </div>
           </div>
         </nav>
 

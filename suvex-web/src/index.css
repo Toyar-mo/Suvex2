@@ -89,6 +89,9 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    font-optical-sizing: auto;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -123,9 +126,12 @@
     min-height: 100vh;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    letter-spacing: -0.006em;
     font-family:
-      'Geist Variable', 'Noto Sans SC Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-      sans-serif;
+      'Geist Variable', 'Noto Sans SC Variable', 'PingFang SC', 'Hiragino Sans GB',
+      'Microsoft YaHei UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
   ::selection {
@@ -293,7 +299,7 @@
 @keyframes suvex-page-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.996);
+    transform: translate3d(0, 8px, 0) scale(0.994);
   }
   to {
     opacity: 1;
@@ -308,30 +314,58 @@
     opacity: 1;
   }
 }
+@keyframes suvex-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
 @keyframes suvex-modal-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.965);
+    transform: translate3d(0, 12px, 0) scale(0.96);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
+@keyframes suvex-modal-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+}
 @keyframes suvex-drawer-in {
   from {
-    opacity: 0.4;
-    transform: translate3d(28px, 0, 0);
+    opacity: 0.2;
+    transform: translate3d(36px, 0, 0);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
 }
+@keyframes suvex-drawer-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(32px, 0, 0);
+  }
+}
 @keyframes suvex-drawer-left-in {
   from {
-    opacity: 0.4;
-    transform: translate3d(-28px, 0, 0);
+    opacity: 0.2;
+    transform: translate3d(-32px, 0, 0);
   }
   to {
     opacity: 1;
@@ -341,7 +375,7 @@
 @keyframes suvex-popover-in {
   from {
     opacity: 0;
-    transform: translate3d(0, -4px, 0) scale(0.975);
+    transform: translate3d(0, -6px, 0) scale(0.97);
   }
   to {
     opacity: 1;
@@ -351,7 +385,7 @@
 @keyframes suvex-toast-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.96);
+    transform: translate3d(0, 16px, 0) scale(0.95);
   }
   to {
     opacity: 1;
@@ -365,7 +399,7 @@
   }
   to {
     opacity: 0;
-    transform: translate3d(16px, 0, 0) scale(0.96);
+    transform: translate3d(18px, 0, 0) scale(0.95);
   }
 }
 @keyframes suvex-toast-progress {
@@ -376,32 +410,49 @@
     transform: scaleX(0);
   }
 }
+@keyframes suvex-skeleton-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
 
 /* Use `backwards` (NOT `both`/`forwards`) on enter transforms so once animation ends,
    `transform` returns to `none` and never traps any `position: fixed` descendants. */
 .page-enter {
-  animation: suvex-page-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: suvex-page-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .page-fade {
-  animation: suvex-fade-in 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: suvex-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .suvex-backdrop-in {
-  animation: suvex-fade-in 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: suvex-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.suvex-backdrop-out {
+  animation: suvex-fade-out 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 .suvex-modal-in {
-  animation: suvex-modal-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: suvex-modal-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.suvex-modal-out {
+  animation: suvex-modal-out 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 .suvex-drawer-in {
-  animation: suvex-drawer-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: suvex-drawer-in 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.suvex-drawer-out {
+  animation: suvex-drawer-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 .suvex-drawer-left-in {
-  animation: suvex-drawer-left-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: suvex-drawer-left-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .suvex-popover-in {
-  animation: suvex-popover-in 160ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: suvex-popover-in 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .suvex-toast-in {
-  animation: suvex-toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: suvex-toast-in 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .suvex-toast-out {
   animation: suvex-toast-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
@@ -409,6 +460,38 @@
 .suvex-toast-bar {
   transform-origin: left;
   animation: suvex-toast-progress 4200ms linear forwards;
+}
+.suvex-toast:hover .suvex-toast-bar {
+  animation-play-state: paused;
+}
+
+/* Silky metallic skeleton shimmer */
+.suvex-skeleton {
+  background: linear-gradient(
+    105deg,
+    var(--bg-subtle) 25%,
+    var(--bg-wash) 45%,
+    var(--bg-subtle) 65%
+  );
+  background-size: 260% 100%;
+  animation: suvex-skeleton-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Smooth CSS Grid Accordion (sidebar drawer / expandable panels) */
+.suvex-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.suvex-accordion[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.suvex-accordion > div {
+  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -418,14 +501,21 @@
   .page-enter,
   .page-fade,
   .suvex-backdrop-in,
+  .suvex-backdrop-out,
   .suvex-modal-in,
+  .suvex-modal-out,
   .suvex-drawer-in,
+  .suvex-drawer-out,
   .suvex-drawer-left-in,
   .suvex-popover-in,
   .suvex-toast-in,
   .suvex-toast-out,
-  .suvex-toast-bar {
+  .suvex-toast-bar,
+  .suvex-skeleton {
     animation: none;
+  }
+  .suvex-accordion {
+    transition: none;
   }
 }
 
@@ -642,12 +732,16 @@
   white-space: nowrap;
   cursor: pointer;
   color: var(--text-secondary);
-  transition: color 0.26s var(--sos-ease);
+  transition: color 0.24s var(--sos-ease), transform 0.14s var(--sos-ease);
   outline: none;
 }
 
 .sos-option:hover {
   color: var(--text-primary);
+}
+
+.sos-option:active {
+  transform: scale(0.97);
 }
 
 .sos-option[data-selected='true'] {

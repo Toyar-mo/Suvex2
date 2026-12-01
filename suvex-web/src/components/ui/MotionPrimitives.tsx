@@ -93,8 +93,8 @@ export function ScrollReveal({
         transitionDelay: visible && delayMs ? `${delayMs}ms` : '0ms',
       }}
       className={cn(
-        'transition-[opacity,transform] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]',
-        visible ? 'opacity-100' : 'translate-y-2.5 opacity-0',
+        'transition-[opacity,transform] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)]',
+        visible ? 'opacity-100' : 'translate-y-2 opacity-0',
         className,
       )}
     >
@@ -130,11 +130,11 @@ export function KineticNumber({
       return
     }
     let raf = 0
-    const duration = 520
+    const duration = 560
     const start = performance.now()
     const step = (now: number) => {
       const p = Math.min(1, (now - start) / duration)
-      const eased = 1 - Math.pow(1 - p, 3)
+      const eased = 1 - Math.pow(1 - p, 4)
       setDisplay(from + (to - from) * eased)
       if (p < 1) raf = window.requestAnimationFrame(step)
     }

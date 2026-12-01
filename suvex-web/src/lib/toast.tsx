@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
@@ -19,21 +19,45 @@ const ToastContext = createContext<ToastContextValue | null>(null)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
+  const timersRef = useRef<Map<string, number>>(new Map())
 
   const dismiss = useCallback((id: string) => {
+    const existing = timersRef.current.get(id)
+    if (existing) {
+      window.clearTimeout(existing)
+      timersRef.current.delete(id)
+    }
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, closing: true } : item)))
     window.setTimeout(() => {
       setItems((prev) => prev.filter((item) => item.id !== id))
     }, 200)
   }, [])
 
+  const scheduleDismiss = useCallback(
+    (id: string, delay = 4200) => {
+      const existing = timersRef.current.get(id)
+      if (existing) window.clearTimeout(existing)
+      const timer = window.setTimeout(() => dismiss(id), delay)
+      timersRef.current.set(id, timer)
+    },
+    [dismiss],
+  )
+
+  const pauseDismiss = useCallback((id: string) => {
+    const existing = timersRef.current.get(id)
+    if (existing) {
+      window.clearTimeout(existing)
+      timersRef.current.delete(id)
+    }
+  }, [])
+
   const push = useCallback(
     (message: string, tone: ToastTone = 'default') => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
       setItems((prev) => [...prev.slice(-3), { id, message, tone }])
-      window.setTimeout(() => dismiss(id), 4200)
+      scheduleDismiss(id, 4200)
     },
-    [dismiss],
+    [scheduleDismiss],
   )
 
   return (
@@ -44,8 +68,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={item.id}
             role="status"
+            onMouseEnter={() => pauseDismiss(item.id)}
+            onMouseLeave={() => scheduleDismiss(item.id, 1800)}
             className={cn(
-              'pointer-events-auto relative flex items-start gap-2.5 overflow-hidden rounded-xl border bg-surface/95 px-3.5 py-2.5 text-sm shadow-elevated backdrop-blur',
+              'suvex-toast pointer-events-auto relative flex items-start gap-2.5 overflow-hidden rounded-xl border bg-surface/95 px-3.5 py-2.5 text-[13.5px] shadow-elevated backdrop-blur',
               item.closing ? 'suvex-toast-out' : 'suvex-toast-in',
               item.tone === 'error'
                 ? 'border-red-300 text-red-800 dark:border-red-900 dark:text-red-300'

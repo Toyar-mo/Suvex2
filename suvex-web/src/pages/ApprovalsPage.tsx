@@ -5,8 +5,7 @@ import { api, ApiClientError } from '@/lib/api'
 import { useToast } from '@/lib/toast'
 import { formatRelativeTime } from '@/lib/format'
 import type { ChatApprovalOut } from '@/types/api'
-import { Badge, Button, Card, EmptyState, PageHeader, Skeleton } from '@/components/ui/primitives'
-import { cn } from '@/lib/cn'
+import { Badge, Button, Card, EmptyState, OptionSwitcher, PageHeader, Skeleton } from '@/components/ui/primitives'
 
 const APPROVAL_BADGE: Record<string, { label: string; cls: string }> = {
   pending: {
@@ -71,27 +70,20 @@ export function ApprovalsPage() {
         }
       />
 
-      <div className="mb-5 flex flex-wrap gap-1.5">
-        {[
-          { id: '', label: '全部记录' },
-          { id: 'pending', label: '待审批' },
-          { id: 'approved', label: '已批准' },
-          { id: 'rejected', label: '已拒绝' },
-        ].map((tab) => (
-          <button
-            key={tab.id || 'all'}
-            type="button"
-            onClick={() => setStatus(tab.id)}
-            className={cn(
-              'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-              status === tab.id
-                ? 'bg-ink text-canvas'
-                : 'border border-line bg-surface text-ink-secondary hover:bg-subtle',
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="mb-5">
+        <OptionSwitcher
+          mode="tabs"
+          tone="ink"
+          ariaLabel="审批状态筛选"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: '', label: '全部记录' },
+            { value: 'pending', label: '待审批' },
+            { value: 'approved', label: '已批准' },
+            { value: 'rejected', label: '已拒绝' },
+          ]}
+        />
       </div>
 
       <Card className="overflow-hidden">

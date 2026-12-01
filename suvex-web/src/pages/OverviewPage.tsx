@@ -42,7 +42,7 @@ import type {
   SystemTelemetryOut,
   TokenUsageTrendOut,
 } from '@/types/api'
-import { Badge, Button, Card, EmptyState, Skeleton } from '@/components/ui/primitives'
+import { Badge, Button, Card, EmptyState, OptionSwitcher, Skeleton } from '@/components/ui/primitives'
 import { MeshAuroraShader, SpotlightCard } from '@/components/ui/ShaderCanvas'
 import { TactileAppIcon } from '@/components/ui/AppIcons'
 import { KineticNumber, ScrollReveal } from '@/components/ui/MotionPrimitives'
@@ -220,21 +220,18 @@ function TokenTrendChart({
           <BarChart3 className="h-4 w-4 text-accent" />
           <h2 className="text-sm font-semibold text-ink">模型 Token 用量趋势</h2>
         </div>
-        <div className="flex items-center gap-1 rounded-lg border border-line bg-subtle p-0.5 text-[11px]">
-          {[7, 30, 90].map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => onDaysChange(d)}
-              className={cn(
-                'rounded-md px-2 py-0.5 font-mono transition-colors',
-                days === d ? 'bg-surface font-medium text-ink shadow-editorial' : 'text-ink-muted',
-              )}
-            >
-              {d}天
-            </button>
-          ))}
-        </div>
+        <OptionSwitcher
+          size="sm"
+          tone="ink"
+          ariaLabel="Token 用量时间范围"
+          value={String(days)}
+          onChange={(v) => onDaysChange(Number(v))}
+          options={[
+            { value: '7', label: '7天' },
+            { value: '30', label: '30天' },
+            { value: '90', label: '90天' },
+          ]}
+        />
       </div>
 
       <div className="mt-3 flex items-baseline gap-4 text-xs">
@@ -526,30 +523,19 @@ export function OverviewPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-0.5 rounded-lg border border-line bg-subtle p-0.5 text-[11px]">
-                {(
-                  [
-                    { id: 'all', label: '全部' },
-                    { id: 'tool', label: '工具' },
-                    { id: 'finding', label: '发现' },
-                    { id: 'alert', label: '异常' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setFeedFilter(tab.id)}
-                    className={cn(
-                      'rounded-md px-2 py-0.5 font-medium transition-colors',
-                      feedFilter === tab.id
-                        ? 'bg-surface text-ink shadow-editorial'
-                        : 'text-ink-muted hover:text-ink',
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+              <OptionSwitcher
+                size="sm"
+                tone="ink"
+                ariaLabel="活动流筛选"
+                value={feedFilter}
+                onChange={(v) => setFeedFilter(v as 'all' | 'tool' | 'finding' | 'alert')}
+                options={[
+                  { value: 'all', label: '全部' },
+                  { value: 'tool', label: '工具' },
+                  { value: 'finding', label: '发现' },
+                  { value: 'alert', label: '异常' },
+                ]}
+              />
               <Link
                 to="/activity"
                 className="inline-flex items-center gap-0.5 text-xs font-medium text-ink-muted transition-colors hover:text-accent"

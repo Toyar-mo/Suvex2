@@ -40,16 +40,16 @@ export function Button({
     <button
       disabled={disabled || loading}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50',
-        size === 'sm' && 'h-8 px-2.5 text-xs',
-        size === 'md' && 'h-9 px-3.5 text-sm',
-        size === 'lg' && 'h-10 px-4 text-sm',
+        'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50',
+        size === 'sm' && 'h-8 px-3 text-[13px]',
+        size === 'md' && 'h-9 px-3.5 text-[13.5px]',
+        size === 'lg' && 'h-10 px-4.5 text-sm',
         variant === 'primary' &&
-          'bg-ink text-canvas shadow-sm hover:opacity-90',
+          'bg-ink text-canvas shadow-sm hover:-translate-y-[0.5px] hover:opacity-92 hover:shadow-elevated',
         variant === 'accent' &&
-          'bg-accent text-white shadow-sm hover:opacity-95',
+          'bg-accent text-white shadow-sm hover:-translate-y-[0.5px] hover:opacity-95 hover:shadow-elevated',
         variant === 'secondary' &&
-          'border border-line bg-surface text-ink shadow-editorial hover:border-line-strong hover:bg-subtle',
+          'border border-line bg-surface text-ink shadow-editorial hover:-translate-y-[0.5px] hover:border-line-strong hover:bg-subtle',
         variant === 'ghost' &&
           'text-ink-secondary hover:bg-wash hover:text-ink',
         variant === 'danger' &&
@@ -86,7 +86,7 @@ export function Card({
       onPointerMove={onPointerMove}
       data-spot-intensity="subtle"
       className={cn(
-        'spotlight-card rounded-editorial border border-line bg-surface shadow-editorial transition-colors duration-200 hover:border-accent/30 dark:hover:border-line-strong/80',
+        'spotlight-card rounded-editorial border border-line bg-surface shadow-editorial transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-accent/30 hover:shadow-elevated dark:hover:border-line-strong/85',
         className,
       )}
     >
@@ -108,7 +108,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight',
+        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium leading-tight tabular-nums',
         className || 'border-line bg-subtle text-ink-secondary',
       )}
     >
@@ -256,6 +256,20 @@ export function Select({
           }
           return prev
         })
+      } else if (e.key === 'Home') {
+        e.preventDefault()
+        const first = options.findIndex((o) => !o.disabled)
+        if (first >= 0) setActiveIndex(first)
+      } else if (e.key === 'End') {
+        e.preventDefault()
+        for (let i = options.length - 1; i >= 0; i--) {
+          if (!options[i]?.disabled) {
+            setActiveIndex(i)
+            break
+          }
+        }
+      } else if (e.key === 'Tab') {
+        setOpen(false)
       } else if (e.key === 'Enter') {
         if (activeIndex >= 0 && options[activeIndex] && !options[activeIndex].disabled) {
           e.preventDefault()
@@ -278,6 +292,12 @@ export function Select({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeIndex, options, onChange])
 
+  useEffect(() => {
+    if (!open || activeIndex < 0) return
+    const activeEl = menuRef.current?.querySelector<HTMLElement>(`[data-opt-idx="${activeIndex}"]`)
+    activeEl?.scrollIntoView({ block: 'nearest' })
+  }, [open, activeIndex])
+
   return (
     <>
       <button
@@ -290,8 +310,8 @@ export function Select({
         title={title}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'inline-flex items-center justify-between gap-2 rounded-lg border text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 disabled:pointer-events-none disabled:opacity-55',
-          size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-xs',
+          'inline-flex items-center justify-between gap-2 rounded-lg border text-left transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 disabled:pointer-events-none disabled:opacity-55',
+          size === 'sm' ? 'h-8 px-2.5 text-[13px]' : 'h-9 px-3 text-[13.5px]',
           variant === 'subtle'
             ? 'border-line bg-subtle text-ink hover:border-line-strong'
             : 'border-line bg-surface text-ink shadow-editorial hover:border-line-strong',
@@ -307,7 +327,7 @@ export function Select({
         </span>
         <ChevronDown
           className={cn(
-            'h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-150',
+            'h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
             open && 'rotate-180 text-ink',
           )}
         />
@@ -327,12 +347,12 @@ export function Select({
               maxHeight: pos.maxHeight,
             }}
             className={cn(
-              'suvex-popover-in z-[80] overflow-y-auto rounded-xl border border-line bg-surface p-1 text-xs shadow-dialog backdrop-blur',
+              'suvex-popover-in z-[80] overflow-y-auto rounded-xl border border-line bg-surface p-1 text-[13px] shadow-dialog backdrop-blur',
               menuClassName,
             )}
           >
             {options.length === 0 ? (
-              <div className="px-3 py-2 text-center text-[11px] text-ink-muted">暂无可选项</div>
+              <div className="px-3 py-2 text-center text-xs text-ink-muted">暂无可选项</div>
             ) : (
               options.map((opt, idx) => {
                 const isSelected = opt.value === value
@@ -340,6 +360,7 @@ export function Select({
                 return (
                   <button
                     key={`${opt.value}-${idx}`}
+                    data-opt-idx={idx}
                     type="button"
                     role="option"
                     aria-selected={isSelected}
@@ -466,7 +487,38 @@ export function EmptyState({
   )
 }
 
-/* Slide-Over Drawer / Modal */
+/* Slide-Over Drawer / Modal (with smooth exit transition & body scroll lock) */
+function useAnimatedPresence(open: boolean, exitMs = 175) {
+  const [rendered, setRendered] = useState(open)
+  const [closing, setClosing] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true)
+      setClosing(false)
+      return
+    }
+    if (!rendered) return
+    setClosing(true)
+    const t = window.setTimeout(() => {
+      setRendered(false)
+      setClosing(false)
+    }, exitMs)
+    return () => window.clearTimeout(t)
+  }, [open, rendered, exitMs])
+
+  useEffect(() => {
+    if (!rendered) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [rendered])
+
+  return { rendered, closing }
+}
+
 export function Drawer({
   open,
   onClose,
@@ -482,6 +534,8 @@ export function Drawer({
   widthClass?: string
   children: ReactNode
 }) {
+  const { rendered, closing } = useAnimatedPresence(open, 180)
+
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -491,18 +545,22 @@ export function Drawer({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  if (!open) return null
+  if (!rendered) return null
   return createPortal(
     <div className="fixed inset-0 z-[70] flex justify-end">
       <div
-        className="suvex-backdrop-in fixed inset-0 bg-black/35 backdrop-blur-[3px]"
+        className={cn(
+          'fixed inset-0 bg-black/35 backdrop-blur-[3px]',
+          closing ? 'suvex-backdrop-out' : 'suvex-backdrop-in',
+        )}
         onClick={onClose}
       />
       <div
         role="dialog"
         aria-modal="true"
         className={cn(
-          'suvex-drawer-in relative z-10 flex h-full w-full flex-col border-l border-line bg-canvas shadow-dialog',
+          'relative z-10 flex h-full w-full flex-col border-l border-line bg-canvas shadow-dialog',
+          closing ? 'suvex-drawer-out' : 'suvex-drawer-in',
           widthClass,
         )}
       >
@@ -544,6 +602,8 @@ export function Modal({
   children: ReactNode
   maxWidth?: string
 }) {
+  const { rendered, closing } = useAnimatedPresence(open, 170)
+
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -553,18 +613,22 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  if (!open) return null
+  if (!rendered) return null
   return createPortal(
     <div className="fixed inset-0 z-[75] flex items-center justify-center p-4">
       <div
-        className="suvex-backdrop-in fixed inset-0 bg-black/38 backdrop-blur-[3px]"
+        className={cn(
+          'fixed inset-0 bg-black/38 backdrop-blur-[3px]',
+          closing ? 'suvex-backdrop-out' : 'suvex-backdrop-in',
+        )}
         onClick={onClose}
       />
       <div
         role="dialog"
         aria-modal="true"
         className={cn(
-          'suvex-modal-in relative z-10 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-dialog',
+          'relative z-10 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-dialog',
+          closing ? 'suvex-modal-out' : 'suvex-modal-in',
           maxWidth,
         )}
       >
@@ -589,9 +653,9 @@ export function Modal({
   )
 }
 
-/* Loading Skeleton */
+/* Loading Skeleton (Sweeping Metallic Shimmer) */
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-md bg-wash/80', className)} />
+  return <div className={cn('suvex-skeleton rounded-md', className)} />
 }
 
 /* Smooth Option Switcher (adapted from smooth-option-switcher with Editorial Studio tokens) */
@@ -639,7 +703,7 @@ export function OptionSwitcher<T extends string = string>({
     '--sos-index': activeIdx,
   } as CSSProperties
 
-  const sizeClass = size === 'sm' ? 'h-8 text-xs' : 'h-9 text-xs'
+  const sizeClass = size === 'sm' ? 'h-8 text-[12.5px]' : 'h-9 text-[13px]'
   const optionPadClass = size === 'sm' ? 'px-3' : 'px-3.5'
 
   const handleTabKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>, idx: number) => {
