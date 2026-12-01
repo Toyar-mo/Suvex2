@@ -620,6 +620,20 @@ CHAT_TOOLS: tuple[ChatToolSpec, ...] = (
         params="pty_id（必填）",
         scope="scan",
     ),
+    ChatToolSpec(
+        name="record_auth_session",
+        label="密文登记会话凭据",
+        description="将浏览器登录或接口换取的 Cookie/Bearer 加密写入凭据库供 cross_auth_matrix 复用，永不回显明文。",
+        params="target（必填）、username（必填）、auth_material（必填，Cookie/Token）、kind（默认 ticket）、notes（可选）",
+        scope="scan",
+    ),
+    ChatToolSpec(
+        name="proxy_search",
+        label="检索 MITM 截获流量",
+        description="查询当前会话容器内 mitmdump 截获的动态 HTTP 流量（已跳过静态资源），辅助定位 API 端点与鉴权头。",
+        params="q（可选关键字）、method（可选 HTTP 方法）、limit（默认 30）",
+        scope="scan",
+    ),
 )
 
 #: 名字集合，供 engine 做"模型是不是在编工具名"的快速判断。

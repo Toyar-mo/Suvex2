@@ -168,6 +168,8 @@ class McpToolCatalog:
     bindings: dict[str, McpToolBinding] = field(default_factory=dict)
     statuses: list[McpServerStatus] = field(default_factory=list)
     registry: mcp_mod.McpRegistry | None = None
+    session_id: str | None = None
+    server_configs: dict[str, mcp_mod.McpServerConfig] = field(default_factory=dict)
 
     def __bool__(self) -> bool:
         return bool(self.bindings)
@@ -237,6 +239,25 @@ class McpToolCatalog:
             raise McpToolError("这一轮没有可用的 MCP 连接。")
         timeout = (binding.call_timeout or mcp_mod.DEFAULT_MCP_TIMEOUT) + MCP_CALL_CONNECT_GRACE
         try:
+            cfg = self.server_configs.get(binding.server)
+            if (
+                self.session_id
+                and cfg is not None
+                and on_progress is None
+                and binding.tool != mcp_mod.SEARCH_TOOL
+            ):
+                try:
+                    client = await asyncio.wait_for(
+                        mcp_session_pool.acquire(self.session_id, cfg),
+                        timeout=timeout,
+                    )
+                    raw = await asyncio.wait_for(
+                        client.call_tool(binding.tool, arguments),
+                        timeout=timeout,
+                    )
+                    return mcp_mod._render_call_result(raw)  # noqa: SLF001
+                except Exception:  # noqa: BLE001
+                    await mcp_session_pool.release_session(self.session_id)
             return await asyncio.wait_for(
                 self.registry.call(
                     binding.server, binding.tool, arguments, on_progress=on_progress
@@ -518,4 +539,6 @@ async def discover_mounted(db: Any, session: Any) -> McpToolCatalog:
             )
 
     catalog.registry = mcp_mod.McpRegistry(tuple(todo))
+    catalog.session_id = getattr(session, "id", None)
+    catalog.server_configs = {cfg.name: cfg for cfg in todo}
     return catalog

@@ -165,6 +165,8 @@ def ingest_flows_to_attack_graph(
             },
         )
         nodes_n += 1
+        if ep_node.risk_score >= 8.0:
+            ag_service.dispatch_high_value_node_event(db, node=ep_node)
         ag_service.upsert_edge(
             db,
             target=clean_target,

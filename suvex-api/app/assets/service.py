@@ -91,17 +91,15 @@ def _open_condition():  # noqa: ANN202 - SQLAlchemy 表达式，类型没法直�
 def _target_union():  # noqa: ANN202 - SQLAlchemy 子查询，类型没法直接标注
     """「有哪些资产」的唯一口径。
 
-    以 `scans.target` 的**并集**为准，再并上 `findings.target`：
-    正常情况下 findings 的 target 都来自某个 scan，但历史数据里
-    可能有 finding 的 target 与 scan 的不一致（导入时外部工具给的值）。
-    只取 scans 会漏掉那些；只取 findings 会漏掉"扫了但没发现"的目标。
-
-    单点定义：列表、真实总数、全量统计三处必须用同一个并集，
-    否则"卡上说 1200 个目标、列表却只能数出 1198 个"。
+    以 `scans.target`、`findings.target` 与物理实体表 `assets.target` 三者的并集为准，
+    既保留历史扫描与发现聚合，也让独立登记的物理资产实体直接进入 `/assets` 总览。
     """
+    from app.projects.models import AssetEntity
+
     scan_targets = select(Scan.target).distinct()
     finding_targets = select(Finding.target).distinct()
-    return scan_targets.union(finding_targets).subquery()
+    entity_targets = select(AssetEntity.target).distinct()
+    return scan_targets.union(finding_targets, entity_targets).subquery()
 
 
 def asset_count(db: Session) -> int:

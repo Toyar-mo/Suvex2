@@ -482,6 +482,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     #    全是方块，而模型会以为自己拿到了乱码页面。
     chromium \
     fonts-liberation \
+    mitmproxy \
     && rm -rf /var/lib/apt/lists/*
 
 # ── ★ agent-browser（2026-10-26 补）：把 Chromium 变成模型能操作的页面 ──

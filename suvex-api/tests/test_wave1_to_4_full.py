@@ -386,3 +386,21 @@ class TestWave4WebhookComplianceAndBenchmark:
 
         assert pty_manager._safe_id("main") == "main"
         assert pty_manager._tmux_name("main") == "svx_main"
+
+        # 4. Physical `assets` entity flows into `/api/v1/assets` and Wave 2 chat tools registered
+        from app.chat import engine as chat_engine, prompts as chat_prompts
+
+        assert "record_auth_session" in chat_prompts.CHAT_TOOL_NAMES
+        assert "proxy_search" in chat_prompts.CHAT_TOOL_NAMES
+        assert "record_auth_session" in chat_engine._TOOL_IMPLS
+        assert "proxy_search" in chat_engine._TOOL_IMPLS
+
+        ent = ready_client.post(
+            "/api/v1/projects/assets/entities",
+            json={"target": "https://entity-wired.test", "kind": "api", "riskScore": 7.5},
+        )
+        assert ent.status_code == 201, ent.text
+        assets_list = ready_client.get("/api/v1/assets")
+        assert assets_list.status_code == 200, assets_list.text
+        targets = [item["target"] for item in assets_list.json()["items"]]
+        assert "https://entity-wired.test" in targets

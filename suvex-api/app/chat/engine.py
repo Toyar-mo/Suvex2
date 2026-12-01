@@ -3010,6 +3010,52 @@ async def _tool_spawn_subagents(ctx: _ToolContext, args: dict[str, Any]) -> str:
     return "\n\n".join(sections)
 
 
+async def _tool_record_auth_session(ctx: _ToolContext, args: dict[str, Any]) -> str:
+    """Wave 2：将浏览器/接口换取的认证凭据加密写入凭据库（永不回显明文）。"""
+    from app.chat import auth_pool
+
+    target = str(args.get("target") or "").strip()
+    username = str(args.get("username") or "").strip()
+    material = str(args.get("auth_material") or args.get("secret") or "").strip()
+    if not target or not material:
+        return "失败：缺少必填参数 `target` 或 `auth_material`。"
+    try:
+        saved = auth_pool.record_auth_session(
+            ctx.db,
+            target=target,
+            username=username or "session-user",
+            auth_material=material,
+            kind=str(args.get("kind") or "ticket"),
+            source="chat_agent",
+            notes=str(args.get("notes") or ""),
+        )
+        return json.dumps(saved, ensure_ascii=False)
+    except Exception as exc:  # noqa: BLE001
+        return f"失败：保存凭据异常（{type(exc).__name__}: {exc}）"
+
+
+async def _tool_proxy_search(ctx: _ToolContext, args: dict[str, Any]) -> str:
+    """Wave 2：查询当前会话容器内 MITM 截获的动态 HTTP 流量。"""
+    from app.chat import mitm_proxy, workspaces as chat_workspaces
+
+    flows_path = chat_workspaces._session_dir(ctx.session.id) / ".mitm" / "flows.jsonl"
+    flows = mitm_proxy.load_flows(flows_path, limit=300)
+    try:
+        limit = max(1, min(100, int(args.get("limit") or 30)))
+    except (TypeError, ValueError):
+        limit = 30
+    matched = mitm_proxy.search_flows(
+        flows,
+        query=str(args.get("q") or args.get("query") or ""),
+        method=str(args.get("method") or ""),
+        limit=limit,
+    )
+    return json.dumps(
+        {"total": len(flows), "matched": len(matched), "items": matched},
+        ensure_ascii=False,
+    )
+
+
 #: 工具名 → 实现。**这是唯一的注册表** —— `prompts.CHAT_TOOLS` 里列了但这里
 #: 没有的名字，会在 `_execute_tool` 里被明确报出来（而不是静默变成"未知工具"）。
 #: 反过来，这里有而清单里没有的名字也会红
@@ -3062,6 +3108,8 @@ _TOOL_IMPLS: dict[str, Any] = {
     "pty_send": __import__("app.chat.pty_manager", fromlist=["tool_pty_send"]).tool_pty_send,
     "pty_read": __import__("app.chat.pty_manager", fromlist=["tool_pty_read"]).tool_pty_read,
     "pty_close": __import__("app.chat.pty_manager", fromlist=["tool_pty_close"]).tool_pty_close,
+    "record_auth_session": _tool_record_auth_session,
+    "proxy_search": _tool_proxy_search,
     "spawn_subagents": _tool_spawn_subagents,
     # ★ P1 执行图：角色通过这组工具真正创建/领取/写回任务。
     "create_agent_task": graph_tools.create_agent_task,
