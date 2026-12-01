@@ -135,9 +135,7 @@ export function CredentialsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Encrypted Credential Vault"
         title="凭据库"
-        description="列表默认仅返回脱敏元数据，按需显式调用服务端解密揭示，并支持横向复用风险评估。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void load()}>
@@ -163,7 +161,6 @@ export function CredentialsPage() {
             <EmptyState
               icon={<KeyRound className="h-5 w-5" />}
               title="凭据台账为空"
-              description="扫描过程中捕获的弱口令、Token 或手工登记的测试账号均会加密归档于此。"
               action={
                 <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
                   登记第一条凭据

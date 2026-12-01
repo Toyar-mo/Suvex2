@@ -178,12 +178,9 @@ export function CommandPalette({
                   >
                     <Icon className="h-3.5 w-3.5" />
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium text-ink">{cmd.title}</span>
-                      <span className="text-[10px] text-ink-muted">{cmd.group}</span>
-                    </div>
-                    <p className="truncate text-xs text-ink-muted">{cmd.subtitle}</p>
+                  <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                    <span className="truncate text-sm font-medium text-ink">{cmd.title}</span>
+                    <span className="shrink-0 text-[10px] text-ink-muted">{cmd.group}</span>
                   </div>
                   {active && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-accent" />}
                 </button>

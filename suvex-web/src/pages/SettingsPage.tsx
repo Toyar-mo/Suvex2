@@ -480,9 +480,7 @@ export function SettingsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Platform Configuration"
         title="系统设置与运行健康"
-        description="实时核验实例健康状态，热更新沙箱与执行参数、告警通知渠道、数据保留/SLA 策略及 API 令牌。"
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -559,9 +557,6 @@ export function SettingsPage() {
                 </Badge>
               )}
             </div>
-            <p className="mt-1 text-xs text-ink-secondary">
-              修改后立即写入数据库并热生效（并发上限 2 秒内调度生效，回合与深度作用于后续新任务），无需重启后端。
-            </p>
 
             {sandbox ? (
               <form onSubmit={handleSaveSandbox} className="mt-4 space-y-3 text-xs">
@@ -825,19 +820,13 @@ export function SettingsPage() {
                 管理模型通道 →
               </Link>
             </div>
-            <p className="mt-1 text-xs text-ink-secondary">
-              为不同评估目标指定专用模型通道；未指定时自动回退至平台默认模型。
-            </p>
             <form onSubmit={handleSaveModelRoutes} className="mt-4 space-y-3 text-xs">
               {ROUTE_GOALS.map((g) => (
                 <div
                   key={g.key}
                   className="flex flex-col gap-1.5 rounded-lg border border-line bg-subtle/50 p-3 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="min-w-0">
-                    <p className="font-medium text-ink">{g.label}</p>
-                    <p className="text-[11px] text-ink-muted">{g.desc}</p>
-                  </div>
+                  <p className="min-w-0 font-medium text-ink">{g.label}</p>
                   <Select
                     className="sm:w-56"
                     value={modelRoutes[g.key] || ''}
@@ -867,9 +856,6 @@ export function SettingsPage() {
               <RotateCcw className="h-4 w-4 text-accent" />
               <h2 className="text-sm font-semibold text-ink">LLM 重试与熔断策略</h2>
             </div>
-            <p className="mt-1 text-xs text-ink-secondary">
-              控制建连异常（429/5xx）、空响应与流中断的分层重试次数与退避间隔，以及连续失败熔断冷却时长。
-            </p>
             {retryPolicy ? (
               <form onSubmit={handleSaveLlmRetry} className="mt-4 space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -993,9 +979,6 @@ export function SettingsPage() {
               <Layers className="h-4 w-4 text-accent" />
               <h2 className="text-sm font-semibold text-ink">工作台模块直达</h2>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
-              以下模块均已接入后端真实数据接口，点击任意标签即可跳转进入，或按 <code className="font-mono">⌘K</code> 快速切换。
-            </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {QUICK_MODULES.map((mod) => (
                 <Link
@@ -1019,9 +1002,6 @@ export function SettingsPage() {
               <Bell className="h-4 w-4 text-accent" />
               <h2 className="text-sm font-semibold text-ink">告警通知规则与渠道</h2>
             </div>
-            <p className="mt-1 text-xs text-ink-secondary">
-              支持 Webhook、Slack 与 SMTP 邮件真实推送；点击「测试」会实际发起一次探测通知并回写验证状态。
-            </p>
 
             {noticeRule && (
               <form
@@ -1166,9 +1146,6 @@ export function SettingsPage() {
               <Key className="h-4 w-4 text-accent" />
               <h2 className="text-sm font-semibold text-ink">CI / 自动化 API 令牌</h2>
             </div>
-            <p className="mt-1 text-xs text-ink-secondary">
-              用于脚本或流水线通过 <code className="font-mono">Authorization: Bearer svx_…</code> 调用后端。
-            </p>
 
             <form onSubmit={handleCreateToken} className="mt-4 space-y-3">
               <div className="flex gap-2">

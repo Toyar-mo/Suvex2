@@ -131,7 +131,6 @@ export function SessionSettingsModal({
       open={Boolean(session)}
       onClose={onClose}
       title="会话管理与运行配置"
-      subtitle="独立控制当前会话的标题、项目归属、人工审批闸门、MCP 工具挂载与技能注入"
       maxWidth="max-w-xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -186,21 +185,16 @@ export function SessionSettingsModal({
         </div>
 
         {/* Approval Switch */}
-        <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-line bg-subtle/60 p-3.5">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-ink">
-              <ShieldCheck className="h-3.5 w-3.5 text-amber-500" />
-              高危/副作用工具执行前需要人工审批
-            </p>
-            <p className="mt-0.5 text-[11px] text-ink-muted">
-              开启后，智能体调用扫描发起、技能改写等有外部副作用的工具时会暂停并等待确认。
-            </p>
-          </div>
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-subtle/60 p-3.5">
+          <span className="flex items-center gap-1.5 text-xs font-medium text-ink">
+            <ShieldCheck className="h-3.5 w-3.5 text-amber-500" />
+            高危/副作用工具执行前需要人工审批
+          </span>
           <input
             type="checkbox"
             checked={requireApproval}
             onChange={(e) => setRequireApproval(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-indigo-500"
+            className="h-4 w-4 accent-indigo-500"
           />
         </label>
 

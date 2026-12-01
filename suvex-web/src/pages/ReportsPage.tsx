@@ -120,9 +120,7 @@ export function ReportsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Deliverable Reports"
         title="交付报告中心"
-        description="按单次扫描或目标资产组装可直接交付的安全评估报告，自定义是否纳入 PoC、推理链与修复建议。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void load()}>
@@ -148,7 +146,6 @@ export function ReportsPage() {
             <EmptyState
               icon={<FileText className="h-5 w-5" />}
               title="尚未生成任何交付报告"
-              description="选择一次已完成的扫描任务或目标资产，即可一键生成带编号与证据引用的 Markdown / PDF 报告。"
               action={
                 <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
                   <Plus className="h-3.5 w-3.5" />
@@ -216,7 +213,6 @@ export function ReportsPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="生成安全交付报告"
-        subtitle="所有结论保留原始证据引用与严重度分级定义"
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>

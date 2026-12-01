@@ -322,9 +322,7 @@ export function FindingsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Vulnerability Triage & Auto-Verification"
         title="漏洞发现与处置"
-        description="支持按类型聚合视图、批量状态流转、附件存证，以及一键派发 Retester / Verifier 智能体自动复测闭环。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void load()}>
@@ -541,7 +539,6 @@ export function FindingsPage() {
             <EmptyState
               icon={<ShieldAlert className="h-5 w-5" />}
               title="暂无匹配的漏洞记录"
-              description="当智能体在扫描任务中确认漏洞或发现启发式线索后，会按严重度与验证等级汇总于此。"
             />
           </div>
         ) : (

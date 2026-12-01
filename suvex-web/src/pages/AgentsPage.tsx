@@ -103,9 +103,7 @@ export function AgentsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Specialist Roles"
         title="Agent 角色管理"
-        description="维护内置只读角色与自定义专家画像，为不同安全场景绑定专属工具、技能卡与 MCP 服务。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void load()}>

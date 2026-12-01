@@ -136,9 +136,7 @@ export function SchedulesPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Recurring Verification"
         title="定时复查计划"
-        description="让关键资产与修复项按周期自动复查，第一时间暴露已失效或连续报错的巡检任务。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void load()}>
@@ -174,7 +172,6 @@ export function SchedulesPage() {
             <EmptyState
               icon={<AlarmClock className="h-5 w-5" />}
               title="暂无定时复查计划"
-              description="对高频变更的 Web 应用或核心 API 建立周期复查，避免“上次扫描是三个月前”的陈旧盲区。"
               action={
                 <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
                   新建第一条计划

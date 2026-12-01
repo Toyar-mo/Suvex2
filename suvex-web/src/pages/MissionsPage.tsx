@@ -281,9 +281,7 @@ export function MissionsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Multi-Agent Orchestration Graph"
         title="多智能体协同作战图"
-        description="按「战略目标 (Goals) → 行动意图 (Intents) → 子智能体并行执行 (Worker Runs)」编排复杂攻防与漏洞复测任务。"
         actions={
           <>
             <Button
@@ -351,7 +349,6 @@ export function MissionsPage() {
             <EmptyState
               icon={<GitBranch className="h-5 w-5" />}
               title="选择或新建一个多智能体协同作战任务"
-              description="也可在「漏洞发现」详情页点击「智能体复测 / 验证修复」，系统会自动建立作战图并派发专职智能体执行。"
               action={
                 <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
                   <Plus className="h-3.5 w-3.5" />
@@ -624,7 +621,6 @@ export function MissionsPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="新建多智能体协同作战任务"
-        subtitle="定义高层攻防目标与授权范围边界，由 Planner 分解意图并调度多 Worker 并行执行"
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>

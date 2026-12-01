@@ -389,9 +389,7 @@ export function Select({
 
 /* Editorial Page Header (auto-attaches WebGL MeshAuroraShader + Soft-3D Module Icon) */
 export function PageHeader({
-  eyebrow,
   title,
-  description,
   actions,
   moduleId,
 }: {
@@ -409,7 +407,7 @@ export function PageHeader({
 
   return (
     <ScrollReveal>
-      <header className="relative mb-7 overflow-hidden rounded-2xl border border-line bg-surface px-6 py-5 shadow-elevated ring-1 ring-inset ring-white/80 dark:ring-white/5">
+      <header className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-surface px-6 py-4 shadow-elevated ring-1 ring-inset ring-white/80 dark:ring-white/5">
         {/* Ambient WebGL Mesh Aurora + Fluted Glass Backdrop */}
         <div className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-75">
           <MeshAuroraShader palette={modTheme.shader} speed={0.7} />
@@ -417,26 +415,14 @@ export function PageHeader({
           <div className="absolute inset-0 bg-gradient-to-r from-surface/78 via-surface/48 to-surface/12 dark:from-surface/92 dark:via-surface/76 dark:to-surface/55" />
         </div>
 
-        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3.5">
+        <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3.5">
             {navItem && (
-              <ModuleTactileIcon moduleId={navItem.id} icon={navItem.icon} size="md" className="mt-0.5" />
+              <ModuleTactileIcon moduleId={navItem.id} icon={navItem.icon} size="md" />
             )}
-            <div className="min-w-0">
-              {eyebrow && (
-                <p className="mb-1 font-mono text-[11px] font-medium uppercase tracking-[0.13em] text-accent">
-                  {eyebrow}
-                </p>
-              )}
-              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-ink">
-                <span className="kinetic-gradient-text">{title}</span>
-              </h1>
-              {description && (
-                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-secondary sm:text-sm">
-                  {description}
-                </p>
-              )}
-            </div>
+            <h1 className="truncate text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+              <span className="kinetic-gradient-text">{title}</span>
+            </h1>
           </div>
           {actions && (
             <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>

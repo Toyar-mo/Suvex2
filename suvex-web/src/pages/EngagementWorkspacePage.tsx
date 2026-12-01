@@ -454,6 +454,14 @@ export function EngagementWorkspacePage() {
               <RefreshCw className="h-3.5 w-3.5" />
               刷新
             </Button>
+            {activeSession && (
+              <Link to={`/chat?session=${encodeURIComponent(activeSession.id)}`}>
+                <Button size="sm" variant="secondary">
+                  全屏对话
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            )}
             <Button size="sm" variant="primary" onClick={() => navigate('/chat?new=1')}>
               <Plus className="h-3.5 w-3.5" />
               新会话
@@ -464,46 +472,31 @@ export function EngagementWorkspacePage() {
 
       {/* Top Command Bar: Context Bindings + 3-Tier Autonomy Slider */}
       <Card className="p-4">
-        <div className="grid items-end gap-4 lg:grid-cols-12">
-          <div className="space-y-1.5 lg:col-span-6">
-            <p className="text-xs font-medium text-ink-muted">会话与任务</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Select
-                value={activeSessionId}
-                onChange={setActiveSessionId}
-                placeholder="选择对话会话"
-                options={sessions.slice(0, 30).map((s) => ({
-                  value: s.id,
-                  label: s.title,
-                  badge: s.running ? '运行中' : undefined,
-                }))}
-              />
-              <Select
-                value={activeMissionId}
-                onChange={(v) => void handleSelectMission(v)}
-                placeholder="选择并行 DAG 任务"
-                options={missions.map((m) => ({
-                  value: m.id,
-                  label: m.title,
-                  badge: m.status,
-                }))}
-              />
-            </div>
+        <div className="grid items-center gap-3 lg:grid-cols-12">
+          <div className="grid gap-2 sm:grid-cols-2 lg:col-span-6">
+            <Select
+              value={activeSessionId}
+              onChange={setActiveSessionId}
+              placeholder="选择对话会话"
+              options={sessions.slice(0, 30).map((s) => ({
+                value: s.id,
+                label: s.title,
+                badge: s.running ? '运行中' : undefined,
+              }))}
+            />
+            <Select
+              value={activeMissionId}
+              onChange={(v) => void handleSelectMission(v)}
+              placeholder="选择并行 DAG 任务"
+              options={missions.map((m) => ({
+                value: m.id,
+                label: m.title,
+                badge: m.status,
+              }))}
+            />
           </div>
 
-          <div className="space-y-1.5 lg:col-span-6">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-ink-muted">自治级别</p>
-              {activeSession && (
-                <Link
-                  to={`/chat?session=${encodeURIComponent(activeSession.id)}`}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
-                >
-                  全屏对话
-                  <ArrowUpRight className="h-3 w-3" />
-                </Link>
-              )}
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 lg:col-span-6">
             <OptionSwitcher
               ariaLabel="自治级别"
               value={currentAutonomy}

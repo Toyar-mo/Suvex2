@@ -178,9 +178,7 @@ export function IrPage() {
     <div>
       <PageHeader
         moduleId="ir"
-        eyebrow="Incident Response & Forensics"
         title="应急响应复盘"
-        description="上传日志包、流量抓包或磁盘取证证据，无需绑定外部赛题平台，由自治智能体还原入侵时间线并输出处置工单。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void load()}>
@@ -204,7 +202,6 @@ export function IrPage() {
         <EmptyState
           icon={<Siren className="h-5 w-5" />}
           title="当前暂无本地应急响应复盘任务"
-          description="点击右上角「新建应急复盘」，上传 Nginx / auth.log / PCAP / 样本证据包，让智能体自动追溯攻击路径。"
           action={
             <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
               新建应急复盘
@@ -276,7 +273,6 @@ export function IrPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="新建本地应急响应复盘任务"
-        subtitle="上传日志/证据压缩包并说明告警现象，系统将在独立隔离沙箱中展开调查"
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>

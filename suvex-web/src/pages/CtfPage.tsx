@@ -544,26 +544,18 @@ export function CtfPage() {
     <div>
       {/* CTF Shader Hero Banner */}
       <ScrollReveal>
-        <div className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-surface px-6 py-5 shadow-elevated ring-1 ring-inset ring-white/80 dark:ring-white/5">
+        <div className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-surface px-6 py-4 shadow-elevated ring-1 ring-inset ring-white/80 dark:ring-white/5">
           <div className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-75">
             <MeshAuroraShader palette="ctf" speed={0.75} />
             <div className="fluted-glass absolute inset-0 opacity-30 dark:opacity-20" />
             <div className="absolute inset-0 bg-gradient-to-r from-surface/78 via-surface/48 to-surface/14 dark:from-surface/92 dark:via-surface/75 dark:to-surface/55" />
           </div>
-          <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-start gap-4">
-              <TactileAppIcon variant="ctf" size={46} />
-              <div className="min-w-0">
-                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-accent">
-                  Autonomous CTF Kernel & Model Race
-                </p>
-                <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-ink">
-                  <span className="kinetic-gradient-text">CTF 夺旗工作台</span>
-                </h1>
-                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                  原生支持 CTF2 远程 HTTP MCP 拉题与靶机调度、多模型赛跑自动托管、按分值排队与 Writeup 交付。
-                </p>
-              </div>
+          <div className="relative z-10 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-3.5">
+              <TactileAppIcon variant="ctf" size={44} />
+              <h1 className="text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+                <span className="kinetic-gradient-text">CTF 夺旗工作台</span>
+              </h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -879,7 +871,6 @@ export function CtfPage() {
           <EmptyState
             icon={<ListFilter className="h-5 w-5" />}
             title="当前筛选条件下暂无题目"
-            description={`题板共有 ${challenges.length} 道题，可切换方向或状态条件，或一键重置筛选查看全部题目。`}
             action={
               <Button
                 variant="secondary"
@@ -897,11 +888,6 @@ export function CtfPage() {
           <EmptyState
             icon={<Flag className="h-5 w-5" />}
             title="题板为空"
-            description={
-              hasBoundAccount
-                ? '已绑定账号。请点击「同步题板」通过 CTF2 官方远程 HTTP MCP 批量拉取练习场/赛事题目，或点击「选择题库」精确同步指定题场。'
-                : '请先绑定 CTF 竞赛平台账号并点击「同步题板」，或直接通过题目链接拉取单题。'
-            }
             action={
               hasBoundAccount ? (
                 <div className="flex flex-wrap items-center justify-center gap-2">
@@ -1061,7 +1047,6 @@ export function CtfPage() {
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         title="选择远端题库 / 赛事同步"
-        subtitle="实时通过 CTF2 官方远程 HTTP MCP 查询当前账号可见的练习场与赛事"
         maxWidth="max-w-xl"
       >
         {loadingRemote ? (
@@ -1144,7 +1129,6 @@ export function CtfPage() {
         open={raceOpen}
         onClose={() => setRaceOpen(false)}
         title="启动多模型赛跑自动托管"
-        subtitle="并行调度多组大模型自动抢题，带并发上限与预算保护闸"
       >
         <form onSubmit={handleStartRace} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
@@ -1201,7 +1185,6 @@ export function CtfPage() {
         open={bindOpen}
         onClose={() => setBindOpen(false)}
         title="绑定 CTF 平台账号"
-        subtitle="支持 CTF2 Agent Token（$CTF2_AGENT_TOKEN）与传统 PAT，经服务端加密存储。"
       >
         <form onSubmit={handleBindAccount} className="space-y-4">
           <div>
@@ -1285,7 +1268,6 @@ export function CtfPage() {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         title="CTF 解题与提交策略"
-        subtitle="修改后立即生效并写入审计日志（含运行中任务的下一个决策点）"
         maxWidth="max-w-xl"
       >
         {settingsDraft && (

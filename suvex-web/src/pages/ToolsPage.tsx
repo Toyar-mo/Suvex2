@@ -425,9 +425,7 @@ export function ToolsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Three-Layer Capabilities"
         title="工具与 MCP 管理"
-        description="三层能力清晰解耦：内置动作开关、外部 HTTP/stdio MCP 服务（支持自定义 Header 与 JSON 导入）、以及沙箱镜像内置命令配方探测。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void loadAll()}>
@@ -552,7 +550,6 @@ export function ToolsPage() {
           <EmptyState
             icon={<Plug className="h-5 w-5" />}
             title="尚未配置外部 MCP 服务"
-            description="可直接从已绑定的 CTF2 账号一键挂载官方远程 HTTP MCP（ctf2-suvex），或粘贴标准 mcpServers JSON / 手动添加带 Authorization 请求头的远程 MCP 服务。"
             action={
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button
@@ -666,7 +663,6 @@ export function ToolsPage() {
         open={mcpOpen}
         onClose={() => setMcpOpen(false)}
         title={editingServer ? `编辑 MCP 服务 · ${editingServer.name}` : '添加外部 MCP 服务'}
-        subtitle="支持远程 Streamable-HTTP MCP（含 Authorization Bearer 请求头）与本地 stdio 进程"
         maxWidth="max-w-xl"
       >
         {!editingServer && (

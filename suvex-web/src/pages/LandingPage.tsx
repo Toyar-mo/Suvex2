@@ -6,11 +6,9 @@ import {
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
-  Cpu,
   Flag,
   Layers,
   Moon,
-  Radio,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -393,17 +391,8 @@ export function LandingPage() {
 
           {/* Kinetic Hero Headline (Scroll-Linked Parallax) */}
           <div ref={heroCopyRef} className="max-w-4xl will-change-transform">
-            <div className="mb-5 flex items-center gap-4">
+            <div className="mb-5">
               <SuvexAppIcon size={58} animated />
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-accent">
-                  <Radio className="h-3 w-3 animate-pulse" />
-                  Autonomous Security Agent Platform
-                </div>
-                <p className="text-xs text-ink-secondary">
-                  异步 EventBus · 远程 HTTP MCP · 隔离沙箱 · 过程全量留痕
-                </p>
-              </div>
             </div>
 
             <h1 className="text-4xl font-semibold leading-[1.1] tracking-[-0.038em] text-ink sm:text-6xl">
@@ -411,11 +400,6 @@ export function LandingPage() {
               <br />
               <span className="kinetic-gradient-text">让每一条结论都有过程可追。</span>
             </h1>
-
-            <p className="mt-6 max-w-2xl text-base leading-relaxed text-ink-secondary sm:text-lg">
-              给它一个目标 —— Web 应用、代码仓库、裸 TCP 服务或 CTF 题目附件。
-              Suvex 自主规划、在隔离沙箱中调用工具并验证复现，只交付真正经过确证的漏洞报告与题解。
-            </p>
 
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <Link to={entryPath}>
@@ -572,16 +556,10 @@ export function LandingPage() {
       <section id="workflow" className="border-b border-line bg-subtle/70 py-24 dark:bg-subtle/40">
         <div className="mx-auto max-w-6xl px-6">
           <ScrollReveal>
-            <div className="mb-14 max-w-2xl">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent">
-                Scrollytelling · Autonomous Loop
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-4xl">
+            <div className="mb-12 max-w-2xl">
+              <h2 className="text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-4xl">
                 四阶段自治闭环，随滚动透视每一步现场
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-ink-secondary">
-                向下滚动或点击右侧章节，左侧实时遥测视窗会同步切换阶段状态、终端轨迹与确证产物。
-              </p>
             </div>
           </ScrollReveal>
 
@@ -738,15 +716,9 @@ export function LandingPage() {
         <div className="mx-auto max-w-6xl px-6">
           <ScrollReveal>
             <div className="mx-auto max-w-2xl text-center">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent">
-                Tactile App Icons · Modular Workbench
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-4xl">
-                软 3D 立体图标坞，一键直达六大核心工作面
+              <h2 className="text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-4xl">
+                六大核心工作面
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-ink-secondary">
-                遵循高识别度软 3D 拟物圆角图标规范，点击或悬浮任意模块图标预览核心能力与直达入口。
-              </p>
             </div>
           </ScrollReveal>
 
@@ -835,10 +807,7 @@ export function LandingPage() {
       <section id="architecture" className="mx-auto max-w-6xl px-6 py-24">
         <ScrollReveal>
           <div className="mb-10 max-w-2xl">
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent">
-              Architecture
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-3xl">
+            <h2 className="text-2xl font-semibold tracking-[-0.025em] text-ink sm:text-3xl">
               以工程克制重塑安全智能体工作台
             </h2>
           </div>
@@ -893,15 +862,9 @@ export function LandingPage() {
             <div className="relative z-10 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
               <div className="flex items-center gap-4">
                 <SuvexAppIcon size={56} animated />
-                <div>
-                  <div className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-accent">
-                    <Cpu className="h-3.5 w-3.5" />
-                    Ready for Autonomous Operations
-                  </div>
-                  <h3 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl">
-                    准备好启动下一次安全评估或 CTF 夺旗了吗？
-                  </h3>
-                </div>
+                <h3 className="text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl">
+                  准备好启动下一次安全评估或 CTF 夺旗了吗？
+                </h3>
               </div>
               <Link to={entryPath} className="shrink-0">
                 <Button variant="primary" size="lg" className="h-11 px-6 shadow-elevated">

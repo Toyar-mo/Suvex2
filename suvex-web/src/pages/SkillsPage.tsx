@@ -175,9 +175,7 @@ export function SkillsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Knowledge Playbooks"
         title="技能库"
-        description="检阅与编辑注入智能体上下文的速查技能卡，结合真实加载次数识别高价值知识与沉睡文本。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void loadList()}>
@@ -259,7 +257,6 @@ export function SkillsPage() {
               <EmptyState
                 icon={<BookOpen className="h-5 w-5" />}
                 title="选择左侧技能以阅读或编辑"
-                description="技能正文会直接影响智能体的推理与排障策略。"
               />
             </div>
           ) : (

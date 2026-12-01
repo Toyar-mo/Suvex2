@@ -112,9 +112,7 @@ export function IntranetPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Foothold Ledger"
         title="内网会话台账"
-        description="人工登记授权演练中的立足点（Webshell / 反弹 Shell / SSH），仅作台账留痕，平台不会主动发起连接。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void load()}>
@@ -140,7 +138,6 @@ export function IntranetPage() {
             <EmptyState
               icon={<Network className="h-5 w-5" />}
               title="暂无内网会话记录"
-              description="授权红队演练中获得的 SSH、Webshell 或反弹通道可在此统一登记状态与备注。"
               action={
                 <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
                   登记第一条记录

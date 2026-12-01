@@ -1101,7 +1101,6 @@ export function ActivityPage() {
                     <EmptyState
                       icon={<Search className="h-5 w-5" />}
                       title="当前筛选条件下暂无匹配事件"
-                      description="可清空关键词或切回「全部」查看全部实时遥测记录。"
                       action={
                         <Button
                           size="sm"
@@ -1120,7 +1119,6 @@ export function ActivityPage() {
                     <EmptyState
                       icon={<Activity className="h-5 w-5" />}
                       title="等待实时遥测事件"
-                      description="异步 EventBus SSE 通道已就绪。智能体执行工具、阶段切换或确认漏洞后将实时推送至此。"
                     />
                   )
                 ) : (

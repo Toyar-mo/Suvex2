@@ -46,9 +46,7 @@ export function FilesPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Workspace Artifacts"
         title="文件管理"
-        description="横向索引所有对话工作区中产出的 PoC 脚本、流量分析报告与取证文件，随时下载或跳转到原会话。"
         actions={
           <Button variant="secondary" size="sm" onClick={() => void load()}>
             <RefreshCw className="h-3.5 w-3.5" />
@@ -81,7 +79,6 @@ export function FilesPage() {
             <EmptyState
               icon={<FolderOpen className="h-5 w-5" />}
               title="暂无工作区文件"
-              description="在对话工作台上传附件或由智能体保存分析产物后，所有文件会自动索引到这里。"
             />
           </div>
         ) : (

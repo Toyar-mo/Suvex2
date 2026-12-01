@@ -168,9 +168,7 @@ export function AuditPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Security Governance · Append-Only Trail"
         title="操作审计日志"
-        description="所有关键安全操作（扫描、提交 Flag、策略变更、凭据与工具配置）由服务端只追加记录并自动脱敏，支持合规取证导出。"
         actions={
           <>
             <a href={csvUrl} target="_blank" rel="noreferrer">
@@ -260,7 +258,6 @@ export function AuditPage() {
             <EmptyState
               icon={<ScrollText className="h-5 w-5" />}
               title="暂无匹配的审计记录"
-              description="当平台执行扫描发起、Flag 提交、策略修改、工具/技能变更等有后果操作时，将自动记录在此。"
             />
           </div>
         ) : (

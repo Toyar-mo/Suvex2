@@ -14,11 +14,9 @@ import { cn } from '@/lib/cn'
 
 function AuthCanvas({
   title,
-  subtitle,
   children,
 }: {
   title: string
-  subtitle: string
   children: React.ReactNode
 }) {
   const { theme, toggleTheme } = useTheme()
@@ -60,7 +58,6 @@ function AuthCanvas({
                 <SuvexAppIcon size={48} animated />
               </div>
               <h1 className="text-xl font-semibold tracking-[-0.025em] text-ink">{title}</h1>
-              <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">{subtitle}</p>
             </div>
             {children}
           </SpotlightCard>
@@ -68,7 +65,7 @@ function AuthCanvas({
       </main>
 
       <p className="relative z-10 text-center font-mono text-[11px] text-ink-muted">
-        Suvex 2.1 · Autonomous Security Workbench · HttpOnly Session + SameSite=Strict
+        Suvex 2.4
       </p>
     </div>
   )
@@ -101,10 +98,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthCanvas
-      title="登录 Suvex 2"
-      subtitle="使用管理员或操作员凭据进入安全智能体工作台。"
-    >
+    <AuthCanvas title="登录 Suvex 2">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="mb-1.5 block text-xs font-medium text-ink-secondary">用户名</label>
@@ -181,10 +175,7 @@ export function SetupPage() {
   }
 
   return (
-    <AuthCanvas
-      title="初始化 Suvex 2 实例"
-      subtitle="首次启动需要创建唯一管理员账号。初始化完成后该入口会自动永久关闭。"
-    >
+    <AuthCanvas title="初始化 Suvex 2 实例">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="mb-1.5 block text-xs font-medium text-ink-secondary">管理员用户名</label>

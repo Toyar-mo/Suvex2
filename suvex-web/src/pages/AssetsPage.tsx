@@ -278,9 +278,7 @@ export function AssetsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Asset Inventory & Surface Topology"
         title="资产总览"
-        description="按目标视角审视测试覆盖度与攻击面拓扑图，并内置蜜罐指纹研判工具。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => setHpOpen(true)}>
@@ -368,7 +366,6 @@ export function AssetsPage() {
             <EmptyState
               icon={<Layers className="h-5 w-5" />}
               title="暂无匹配的资产记录"
-              description="发起任意目标的扫描任务后，系统会自动按归一化目标汇总资产覆盖度与攻击面拓扑。"
             />
           </div>
         ) : (
@@ -611,7 +608,6 @@ export function AssetsPage() {
         open={hpOpen}
         onClose={() => setHpOpen(false)}
         title="蜜罐指纹研判工具"
-        subtitle="输入可疑服务的 Banner、页面标题或响应体，匹配内置蜜罐签名库评估诱捕风险"
       >
         <form onSubmit={handleScoreHoneypot} className="space-y-3">
           <div>

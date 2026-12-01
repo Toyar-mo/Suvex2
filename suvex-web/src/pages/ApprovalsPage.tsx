@@ -62,9 +62,7 @@ export function ApprovalsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Human-in-the-Loop Governance"
         title="工具审批记录"
-        description="跨会话集中审计与处置高风险工具调用申请：记录操作人、工具名、完整参数与决策时刻。"
         actions={
           <Button variant="secondary" size="sm" onClick={() => void load()}>
             <RefreshCw className="h-3.5 w-3.5" />
@@ -107,7 +105,6 @@ export function ApprovalsPage() {
             <EmptyState
               icon={<ClipboardCheck className="h-5 w-5" />}
               title="暂无匹配的审批记录"
-              description="当会话开启人工审批或智能体触发高风险动作时，申请与处置留痕会集中归档于此。"
             />
           </div>
         ) : (

@@ -2304,10 +2304,7 @@ export function ChatPage() {
                       <h2 className="text-lg font-semibold tracking-[-0.02em] text-ink">
                         <span className="kinetic-gradient-text">向 Suvex 2 智能体下达安全任务</span>
                       </h2>
-                      <p className="mt-2 max-w-lg text-xs leading-relaxed text-ink-secondary">
-                        支持绑定自定义 Agent 角色画像与远程 HTTP MCP（如 ctf2-suvex），具备执行轨迹折叠、代码一键复制、分支 Fork 与攻击链可视化。
-                      </p>
-                      <div className="mt-6 grid w-full gap-2.5 sm:grid-cols-2">
+                      <div className="mt-5 grid w-full gap-2.5 sm:grid-cols-2">
                         {[
                           {
                             tag: '环境自检',
@@ -2600,7 +2597,6 @@ export function ChatPage() {
         open={treeOpen}
         onClose={() => setTreeOpen(false)}
         title="会话分支树"
-        subtitle="同一对话历史下的所有探索分支，点击即可切换"
       >
         {!treeData || treeData.nodes.length === 0 ? (
           <p className="text-xs text-ink-muted">当前会话尚无分支。</p>
@@ -2642,7 +2638,6 @@ export function ChatPage() {
         open={workspaceOpen}
         onClose={() => setWorkspaceOpen(false)}
         title="会话工作区、沙箱与攻击链"
-        subtitle="检视 /work/persist 产物文件、直接操控会话沙箱容器与查看攻击链路"
       >
         <div className="mb-4 flex flex-wrap gap-1.5 border-b border-line pb-3">
           <button
@@ -2748,7 +2743,6 @@ export function ChatPage() {
               <EmptyState
                 icon={<FolderOpen className="h-4 w-4" />}
                 title="工作区暂无文件"
-                description="智能体写入 `/work/persist` 的脚本、取证包和报告，或手动上传的文件都会实时列在这里。"
               />
             ) : (
               <div className="space-y-2">
@@ -2805,7 +2799,6 @@ export function ChatPage() {
           <EmptyState
             icon={<Workflow className="h-4 w-4" />}
             title="暂无攻击链步骤"
-            description="当智能体在会话中调用侦察、利用与验证工具后，会自动构建阶段化的攻击链路图。"
           />
         ) : (
           <div className="relative space-y-3 pl-5 before:absolute before:bottom-3 before:left-2 before:top-3 before:w-px before:bg-line-strong">

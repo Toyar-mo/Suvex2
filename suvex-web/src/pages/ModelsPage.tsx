@@ -157,9 +157,7 @@ export function ModelsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Model Providers"
         title="模型接入与连通性"
-        description="配置兼容 OpenAI / Anthropic / 本地推理网关的模型接入点，密钥经服务端加密保存且永不明文回传。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void load()}>
@@ -183,7 +181,6 @@ export function ModelsPage() {
         <EmptyState
           icon={<Cpu className="h-5 w-5" />}
           title="尚未配置大模型接入点"
-          description="添加并验证至少一个云端或本地模型后，即可启动对话工作台、渗透扫描与 CTF 自动解题。"
           action={
             <Button variant="primary" size="sm" onClick={openCreate}>
               <Plus className="h-3.5 w-3.5" />
@@ -277,7 +274,6 @@ export function ModelsPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? '编辑模型接入点' : '新增模型接入点'}
-        subtitle="支持 OpenAI 协议兼容接口（DeepSeek / OpenRouter / Gemini / 本地 vLLM / Ollama）"
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">

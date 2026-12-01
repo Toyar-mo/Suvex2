@@ -408,20 +408,12 @@ export function OverviewPage() {
             <div className="absolute inset-0 bg-gradient-to-r from-surface/78 via-surface/48 to-surface/14 dark:from-surface/92 dark:via-surface/72 dark:to-surface/55" />
           </div>
 
-          <div className="relative z-10 flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-4">
-              <TactileAppIcon variant="overview" size={48} />
-              <div className="min-w-0">
-                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-accent">
-                  Operations Briefing · Suvex 2.4
-                </p>
-                <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-ink">
-                  <span className="kinetic-gradient-text">全局态势总览</span>
-                </h1>
-                <p className="mt-1 max-w-xl text-xs leading-relaxed text-ink-secondary">
-                  基于异步事件总线（EventBus）实时推送智能体行为流，汇聚风险态势、质量评分卡与系统遥测。
-                </p>
-              </div>
+          <div className="relative z-10 flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3.5">
+              <TactileAppIcon variant="overview" size={44} />
+              <h1 className="text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+                <span className="kinetic-gradient-text">全局态势总览</span>
+              </h1>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -583,11 +575,6 @@ export function OverviewPage() {
                     liveActivity.length > 0
                       ? '当前分类暂无事件'
                       : '当前暂无智能体活动事件'
-                  }
-                  description={
-                    liveActivity.length > 0
-                      ? '可切换回「全部」查看全部实时执行轨迹。'
-                      : '发起一次扫描或在对话工作台指派任务后，智能体的每一步推理与工具调用都会通过异步 EventBus 实时推送到这里。'
                   }
                   action={
                     liveActivity.length > 0 ? (

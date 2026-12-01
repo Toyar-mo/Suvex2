@@ -506,9 +506,7 @@ export function ScansPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Scan Ledger"
         title="扫描任务"
-        description="对目标发起授权安全评估、CTF 夺旗或修复复测，支持双扫描差异对比与批量操作。"
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={() => void loadScans()}>
@@ -624,7 +622,6 @@ export function ScansPage() {
             <EmptyState
               icon={<ScanSearch className="h-5 w-5" />}
               title="暂无匹配的扫描任务"
-              description="点击右上角「发起新扫描」，支持 Web 应用、代码仓库、裸 TCP 服务与纯附件题目。"
               action={
                 <Button variant="primary" size="sm" onClick={() => setWizardOpen(true)}>
                   <Plus className="h-3.5 w-3.5" />
@@ -711,7 +708,6 @@ export function ScansPage() {
         open={compareOpen}
         onClose={() => setCompareOpen(false)}
         title="双扫描差异对比"
-        subtitle="对比基线扫描（A）与较新扫描（B），识别已修复、新引入与持续存在的漏洞"
         maxWidth="max-w-2xl"
       >
         <div className="space-y-4">
@@ -809,7 +805,6 @@ export function ScansPage() {
           }
         }}
         title="发起新扫描任务"
-        subtitle="配置目标形态、成功判据、检测范围并签署授权声明"
         widthClass="max-w-2xl"
       >
         <form onSubmit={handleCreateScan} className="space-y-6">
