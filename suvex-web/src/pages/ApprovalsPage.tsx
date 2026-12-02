@@ -70,7 +70,7 @@ export function ApprovalsPage() {
         }
       />
 
-      <div className="mb-5">
+      <div className="no-scrollbar -mx-1 mb-5 overflow-x-auto px-1">
         <OptionSwitcher
           mode="tabs"
           tone="ink"

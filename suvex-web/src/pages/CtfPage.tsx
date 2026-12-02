@@ -544,7 +544,7 @@ export function CtfPage() {
     <div>
       {/* CTF Shader Hero Banner */}
       <ScrollReveal>
-        <div className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-surface px-6 py-4 shadow-elevated ring-1 ring-inset ring-white/80 dark:ring-white/5">
+        <div className="relative mb-4 overflow-hidden rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-elevated ring-1 ring-inset ring-white/80 dark:ring-white/5 sm:mb-6 sm:px-6 sm:py-4">
           <div className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-75">
             <MeshAuroraShader palette="ctf" speed={0.75} />
             <div className="fluted-glass absolute inset-0 opacity-30 dark:opacity-20" />
@@ -782,7 +782,7 @@ export function CtfPage() {
             <Select
               value={selectedCompId}
               onChange={setSelectedCompId}
-              className="min-w-[180px]"
+              className="w-full sm:w-auto sm:min-w-[180px]"
               options={[
                 {
                   value: '',
@@ -845,12 +845,12 @@ export function CtfPage() {
           />
         </div>
 
-        <form onSubmit={handlePullSingle} className="flex items-center gap-2">
+        <form onSubmit={handlePullSingle} className="flex w-full items-center gap-2 lg:w-auto">
           <Input
             value={pullInput}
             onChange={(e) => setPullInput(e.target.value)}
             placeholder="输入题目链接或 ID 拉取单题…"
-            className="h-8 w-56 text-xs"
+            className="h-8 min-w-0 flex-1 text-xs sm:w-56 sm:flex-none"
           />
           <Button type="submit" size="sm" variant="secondary" loading={pulling}>
             <DownloadCloud className="h-3.5 w-3.5" />

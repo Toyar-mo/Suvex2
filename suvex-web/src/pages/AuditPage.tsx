@@ -196,23 +196,23 @@ export function AuditPage() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2.5">
             <Select
-              className="min-w-[220px]"
+              className="w-full sm:w-auto sm:min-w-[220px]"
               value={actionFilter}
               onChange={setActionFilter}
               options={ACTION_OPTIONS}
             />
             <Select
-              className="min-w-[130px]"
+              className="w-full sm:w-auto sm:min-w-[130px]"
               value={timeWindow}
               onChange={setTimeWindow}
               options={WINDOW_OPTIONS}
             />
-            <form onSubmit={handleSearchActor} className="flex items-center gap-1.5">
+            <form onSubmit={handleSearchActor} className="flex w-full items-center gap-1.5 sm:w-auto">
               <Input
                 value={actorInput}
                 onChange={(e) => setActorInput(e.target.value)}
                 placeholder="按操作者筛选…"
-                className="h-9 w-44 text-xs"
+                className="h-9 min-w-0 flex-1 text-xs sm:w-44 sm:flex-none"
               />
               <Button type="submit" size="sm" variant="secondary">
                 <Search className="h-3.5 w-3.5" />

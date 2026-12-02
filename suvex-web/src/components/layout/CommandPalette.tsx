@@ -113,7 +113,7 @@ export function CommandPalette({
   if (!open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-start justify-center px-4 pt-[14vh]">
+    <div className="fixed inset-0 z-[80] flex items-start justify-center px-3 pt-[6vh] sm:px-4 sm:pt-[14vh]">
       <div
         className="suvex-backdrop-in fixed inset-0 bg-black/35 backdrop-blur-[3px]"
         onClick={onClose}
@@ -136,12 +136,12 @@ export function CommandPalette({
             placeholder="跳转页面、发起扫描或切换外观..."
             className="flex-1 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
           />
-          <kbd className="rounded border border-line bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+          <kbd className="hidden rounded border border-line bg-subtle px-1.5 py-0.5 font-mono text-[10px] text-ink-muted sm:inline-block">
             ESC
           </kbd>
         </div>
 
-        <div ref={listRef} className="max-h-80 overflow-y-auto p-2">
+        <div ref={listRef} className="max-h-[64dvh] overflow-y-auto p-2 sm:max-h-80">
           {commands.length === 0 ? (
             <div className="py-10 text-center text-xs text-ink-muted">没有匹配的命令</div>
           ) : (

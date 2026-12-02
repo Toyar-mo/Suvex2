@@ -428,7 +428,7 @@ export function PageHeader({
 
   return (
     <ScrollReveal>
-      <header className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-surface px-6 py-4 shadow-elevated ring-1 ring-inset ring-white/80 dark:ring-white/5">
+      <header className="relative mb-4 overflow-hidden rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-elevated ring-1 ring-inset ring-white/80 dark:ring-white/5 sm:mb-6 sm:px-6 sm:py-4">
         {/* Ambient WebGL Mesh Aurora + Fluted Glass Backdrop */}
         <div className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-75">
           <MeshAuroraShader palette={modTheme.shader} speed={0.7} />
@@ -437,11 +437,11 @@ export function PageHeader({
         </div>
 
         <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex min-w-0 items-center gap-3">
             {navItem && (
               <ModuleTactileIcon moduleId={navItem.id} icon={navItem.icon} size="md" />
             )}
-            <h1 className="truncate text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+            <h1 className="truncate text-lg font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
               <span className="kinetic-gradient-text">{title}</span>
             </h1>
           </div>
@@ -559,12 +559,12 @@ export function Drawer({
         role="dialog"
         aria-modal="true"
         className={cn(
-          'relative z-10 flex h-full w-full flex-col border-l border-line bg-canvas shadow-dialog',
+          'safe-pt safe-pb relative z-10 flex h-[100dvh] w-full flex-col border-l border-line bg-canvas shadow-dialog',
           closing ? 'suvex-drawer-out' : 'suvex-drawer-in',
           widthClass,
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line bg-surface px-6 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-line bg-surface px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="truncate text-base font-semibold tracking-[-0.015em] text-ink">
               {title}
@@ -574,13 +574,13 @@ export function Drawer({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-wash hover:text-ink active:scale-90"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-wash hover:text-ink active:scale-90"
             aria-label="关闭抽屉"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
       </div>
     </div>,
     document.body,
@@ -615,7 +615,7 @@ export function Modal({
 
   if (!rendered) return null
   return createPortal(
-    <div className="fixed inset-0 z-[75] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[75] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div
         className={cn(
           'fixed inset-0 bg-black/38 backdrop-blur-[3px]',
@@ -627,26 +627,29 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          'relative z-10 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-dialog',
+          'safe-pb relative z-10 w-full overflow-hidden rounded-t-2xl border-t border-line bg-surface shadow-dialog sm:rounded-xl sm:border',
           closing ? 'suvex-modal-out' : 'suvex-modal-in',
           maxWidth,
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-          <div>
-            <h2 className="text-base font-semibold tracking-[-0.015em] text-ink">{title}</h2>
+        <div className="flex justify-center pt-2 sm:hidden" aria-hidden="true">
+          <span className="h-1 w-9 rounded-full bg-line-strong" />
+        </div>
+        <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold tracking-[-0.015em] text-ink">{title}</h2>
             {subtitle && <p className="mt-0.5 text-xs text-ink-secondary">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-wash hover:text-ink active:scale-90"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-wash hover:text-ink active:scale-90"
             aria-label="关闭弹窗"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="max-h-[80vh] overflow-y-auto p-5">{children}</div>
+        <div className="max-h-[82dvh] overflow-y-auto p-4 sm:max-h-[80vh] sm:p-5">{children}</div>
       </div>
     </div>,
     document.body,

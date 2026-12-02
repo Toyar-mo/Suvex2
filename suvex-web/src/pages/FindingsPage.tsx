@@ -398,7 +398,7 @@ export function FindingsPage() {
               value={batchNote}
               onChange={(e) => setBatchNote(e.target.value)}
               placeholder="批量流转备注（标为误报时必填）…"
-              className="h-7 w-64 text-xs"
+              className="h-8 w-full text-xs sm:w-64"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">

@@ -81,6 +81,20 @@ export function AppShell({ children }: { children?: ReactNode }) {
     }
   }, [pathname, fillsViewport])
 
+  useEffect(() => {
+    if (!mobileOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [mobileOpen])
+
   // Smoothly glide the desktop sidebar active indicator bar to the newly active item
   useLayoutEffect(() => {
     const navEl = navRef.current
@@ -456,18 +470,23 @@ export function AppShell({ children }: { children?: ReactNode }) {
     )
   }
 
+  const mobileDockIds = ['overview', 'engagements', 'chat', 'findings', 'ctf'] as const
+  const mobileDockItems = mobileDockIds
+    .map((id) => NAV_ITEMS.find((item) => item.id === id))
+    .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item))
+
   return (
     <div
       className={cn(
         'flex bg-canvas text-ink',
-        fillsViewport ? 'h-screen overflow-hidden' : 'min-h-screen',
+        fillsViewport ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]',
       )}
     >
       {!fillsViewport && <ScrollProgressRail />}
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'sticky top-0 hidden h-screen shrink-0 border-r border-line transition-[width] duration-200 md:block',
+          'sticky top-0 hidden h-[100dvh] shrink-0 border-r border-line transition-[width] duration-200 md:block',
           collapsed ? 'w-16' : 'w-[236px]',
         )}
       >
@@ -478,10 +497,10 @@ export function AppShell({ children }: { children?: ReactNode }) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
-            className="suvex-backdrop-in fixed inset-0 bg-black/35 backdrop-blur-[2px]"
+            className="suvex-backdrop-in fixed inset-0 bg-black/38 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="suvex-drawer-left-in relative z-10 h-full w-64 border-r border-line shadow-dialog">
+          <aside className="suvex-drawer-left-in safe-pt safe-pb relative z-10 h-[100dvh] w-[min(17.5rem,82vw)] border-r border-line shadow-dialog">
             {sidebarContent(true)}
           </aside>
         </div>
@@ -495,28 +514,31 @@ export function AppShell({ children }: { children?: ReactNode }) {
         )}
       >
         {/* Mobile Topbar */}
-        <header className="sticky top-0 z-30 flex h-13 shrink-0 items-center justify-between border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur md:hidden">
-          <div className="flex items-center gap-2.5">
+        <header className="safe-pt sticky top-0 z-30 flex min-h-[3.25rem] shrink-0 items-center justify-between gap-2 border-b border-line bg-surface/92 px-3 py-1.5 backdrop-blur-md md:hidden">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-lg p-1.5 text-ink-secondary hover:bg-wash active:scale-95"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-wash active:scale-95"
               aria-label="打开菜单"
             >
-              <Menu className="h-4 w-4" />
+              <Menu className="h-4.5 w-4.5" />
             </button>
-            <BrandMark />
+            <BrandMark compact />
+            <span className="truncate text-sm font-semibold tracking-[-0.015em] text-ink">
+              {currentNav?.label || 'Suvex 2'}
+            </span>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
               onClick={openApprovalsDrawer}
-              className="relative rounded-lg p-1.5 text-ink-secondary hover:bg-wash active:scale-95"
+              className="relative flex h-9 w-9 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-wash active:scale-95"
               aria-label="待审批队列"
             >
               <Bell className="h-4 w-4" />
               {pendingApprovals.length > 0 && (
-                <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] font-semibold text-white">
+                <span className="absolute right-1 top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] font-semibold text-white">
                   {pendingApprovals.length}
                 </span>
               )}
@@ -524,7 +546,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="rounded-lg p-1.5 text-ink-secondary hover:bg-wash active:scale-95"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-wash active:scale-95"
               aria-label="快速跳转"
             >
               <Search className="h-4 w-4" />
@@ -532,7 +554,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <button
               type="button"
               onClick={(e) => toggleTheme(e)}
-              className="rounded-lg p-1.5 text-ink-secondary hover:bg-wash active:scale-95"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-wash active:scale-95"
               aria-label="切换主题"
             >
               {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
@@ -545,7 +567,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
             'min-w-0 flex-1',
             fillsViewport
               ? 'flex min-h-0 flex-col overflow-hidden'
-              : 'mx-auto w-full max-w-[1260px] px-5 py-7 sm:px-8 sm:py-9',
+              : 'mx-auto w-full max-w-[1260px] px-3.5 py-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-7 md:px-8 md:py-9 md:pb-9',
           )}
         >
           {fillsViewport ? (
@@ -558,6 +580,38 @@ export function AppShell({ children }: { children?: ReactNode }) {
             </div>
           )}
         </main>
+
+        {/* Mobile Bottom Tab Bar (5 core destinations, hidden on full-viewport chat/activity streams) */}
+        {!fillsViewport && (
+          <nav
+            aria-label="移动端底部导航"
+            className="safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/92 backdrop-blur-md md:hidden"
+          >
+            <div className="grid grid-cols-5 px-1 py-1">
+              {mobileDockItems.map((item) => {
+                const active = isNavActive(item, pathname)
+                const Icon = item.icon
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.path}
+                    onTouchStart={() => prefetchRoute(item.path)}
+                    className={cn(
+                      'relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-colors active:scale-95',
+                      active ? 'text-accent' : 'text-ink-muted hover:text-ink',
+                    )}
+                  >
+                    {active && (
+                      <span className="absolute top-0.5 h-[2.5px] w-6 rounded-full bg-accent" />
+                    )}
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.1 : 1.75} />
+                    <span className="leading-none">{item.shortLabel || item.label}</span>
+                  </Link>
+                )
+              })}
+            </div>
+          </nav>
+        )}
       </div>
 
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />

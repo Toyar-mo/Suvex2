@@ -123,15 +123,35 @@
 
   body {
     margin: 0;
-    min-height: 100vh;
+    min-height: 100dvh;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     font-size: 0.9375rem;
     line-height: 1.55;
     letter-spacing: -0.006em;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
     font-family:
       'Geist Variable', 'Noto Sans SC Variable', 'PingFang SC', 'Hiragino Sans GB',
       'Microsoft YaHei UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  label {
+    touch-action: manipulation;
+  }
+
+  /* Prevent Safari iOS auto-zoom when focusing inputs on touch devices */
+  @media (pointer: coarse) and (max-width: 767px) {
+    input:not([type='checkbox']):not([type='radio']),
+    textarea,
+    select {
+      font-size: 16px;
+    }
   }
 
   ::selection {
@@ -410,6 +430,36 @@
     transform: scaleX(0);
   }
 }
+@keyframes suvex-sheet-in {
+  from {
+    opacity: 0.35;
+    transform: translate3d(0, 32px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes suvex-sheet-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+}
+@keyframes suvex-drawer-left-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
+  }
+}
 @keyframes suvex-skeleton-sweep {
   0% {
     background-position: 200% 0;
@@ -447,6 +497,33 @@
 }
 .suvex-drawer-left-in {
   animation: suvex-drawer-left-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.suvex-drawer-left-out {
+  animation: suvex-drawer-left-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+@media (max-width: 639px) {
+  .suvex-modal-in {
+    animation: suvex-sheet-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .suvex-modal-out {
+    animation: suvex-sheet-out 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+/* Mobile safe-area & invisible touch scrollbar helpers */
+.safe-pb {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.safe-pt {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 .suvex-popover-in {
   animation: suvex-popover-in 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
@@ -659,12 +736,13 @@
   border: 1px solid var(--border-default);
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
   user-select: none;
-  max-width: 100%;
+  width: max-content;
 }
 
 .sos-track[data-full-width='true'] {
   display: grid;
   width: 100%;
+  max-width: 100%;
 }
 
 .sos-track[data-disabled='true'] {

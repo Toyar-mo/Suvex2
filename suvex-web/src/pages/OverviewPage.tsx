@@ -405,10 +405,10 @@ export function OverviewPage() {
             <div className="absolute inset-0 bg-gradient-to-r from-surface/78 via-surface/48 to-surface/14 dark:from-surface/92 dark:via-surface/72 dark:to-surface/55" />
           </div>
 
-          <div className="relative z-10 flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3.5">
-              <TactileAppIcon variant="overview" size={44} />
-              <h1 className="text-xl font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
+          <div className="relative z-10 flex flex-col gap-3.5 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
+            <div className="flex items-center gap-3">
+              <TactileAppIcon variant="overview" size={40} />
+              <h1 className="text-lg font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
                 <span className="kinetic-gradient-text">全局态势总览</span>
               </h1>
             </div>
@@ -446,7 +446,7 @@ export function OverviewPage() {
           </div>
 
           {/* Live System Telemetry Strip integrated into Hero Footer */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-line/80 bg-surface/75 px-6 py-3 backdrop-blur">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 border-t border-line/80 bg-surface/75 px-4 py-2.5 backdrop-blur sm:px-6 sm:py-3">
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <Badge
                 pulse={sseLive}
@@ -508,7 +508,7 @@ export function OverviewPage() {
       {/* Section 1: Process First — Live Activity + Risk & Attention */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="flex flex-col overflow-hidden lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
             <div className="flex items-center gap-2">
               <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-accent-soft text-accent">
                 <Activity className="h-3.5 w-3.5" />
@@ -522,23 +522,25 @@ export function OverviewPage() {
               )}
             </div>
 
-            <div className="flex items-center gap-2">
-              <OptionSwitcher
-                size="sm"
-                tone="ink"
-                ariaLabel="活动流筛选"
-                value={feedFilter}
-                onChange={(v) => setFeedFilter(v as 'all' | 'tool' | 'finding' | 'alert')}
-                options={[
-                  { value: 'all', label: '全部' },
-                  { value: 'tool', label: '工具' },
-                  { value: 'finding', label: '发现' },
-                  { value: 'alert', label: '异常' },
-                ]}
-              />
+            <div className="flex max-w-full items-center gap-2">
+              <div className="no-scrollbar max-w-full overflow-x-auto">
+                <OptionSwitcher
+                  size="sm"
+                  tone="ink"
+                  ariaLabel="活动流筛选"
+                  value={feedFilter}
+                  onChange={(v) => setFeedFilter(v as 'all' | 'tool' | 'finding' | 'alert')}
+                  options={[
+                    { value: 'all', label: '全部' },
+                    { value: 'tool', label: '工具' },
+                    { value: 'finding', label: '发现' },
+                    { value: 'alert', label: '异常' },
+                  ]}
+                />
+              </div>
               <Link
                 to="/activity"
-                className="inline-flex items-center gap-0.5 text-xs font-medium text-ink-muted transition-colors hover:text-accent"
+                className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-ink-muted transition-colors hover:text-accent"
               >
                 全部
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -546,7 +548,7 @@ export function OverviewPage() {
             </div>
           </div>
 
-          <div className="max-h-[540px] flex-1 overflow-y-auto px-5 py-3">
+          <div className="max-h-[540px] flex-1 overflow-y-auto px-4 py-3 sm:px-5">
             {loading ? (
               <div className="space-y-3 py-2">
                 <Skeleton className="h-14 w-full" />

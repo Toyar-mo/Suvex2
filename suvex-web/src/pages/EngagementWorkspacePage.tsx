@@ -515,7 +515,7 @@ export function EngagementWorkspacePage() {
       </Card>
 
       {/* Engagement Tabs */}
-      <div className="overflow-x-auto pb-1">
+      <div className="no-scrollbar -mx-1 overflow-x-auto px-1 pb-1">
         <OptionSwitcher
           mode="tabs"
           ariaLabel="战役工作台模块"
@@ -648,7 +648,7 @@ export function EngagementWorkspacePage() {
                     value={newIntentSummary}
                     onChange={(e) => setNewIntentSummary(e.target.value)}
                     placeholder="描述下一步并行验证意图…"
-                    className="min-w-[240px] flex-1"
+                    className="w-full min-w-0 sm:min-w-[240px] sm:flex-1"
                   />
                   <Button size="sm" variant="accent" onClick={() => void handleAddDagIntent()}>
                     <Plus className="h-3.5 w-3.5" />
@@ -869,7 +869,7 @@ export function EngagementWorkspacePage() {
                   value={mitmTarget}
                   onChange={(e) => setMitmTarget(e.target.value)}
                   placeholder="目标标识（用于入图）"
-                  className="h-8 w-52 text-xs"
+                  className="h-8 w-full text-xs sm:w-52"
                 />
                 <Button size="sm" variant="secondary" loading={loadingMitm} disabled={!activeSession} onClick={() => void handleLoadMitm()}>
                   <RefreshCw className="h-3.5 w-3.5" />

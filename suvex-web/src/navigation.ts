@@ -52,6 +52,7 @@ export const NAV_ITEMS: NavItem[] = [
     path: '/overview',
     group: 'run',
     label: '总览',
+    shortLabel: '总览',
     icon: Radar,
     blurb: '全局安全态势：运行中任务、实时事件流与待处理风险。',
     tier: 'primary',

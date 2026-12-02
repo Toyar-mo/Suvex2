@@ -727,8 +727,8 @@ export function ActivityPage() {
             variant="subtle"
             value={selectedScanId}
             onChange={handleScanChange}
-            className="min-w-[210px] max-w-xs"
-            menuClassName="w-80"
+            className="w-full sm:w-auto sm:min-w-[210px] sm:max-w-xs"
+            menuClassName="w-[min(20rem,calc(100vw-2rem))]"
             options={[
               { value: '', label: '全局事件流（全部扫描）' },
               ...scans.map((s) => ({
@@ -953,9 +953,9 @@ export function ActivityPage() {
         {/* Main Content Column */}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Sub-Toolbar: Search + Semantic Type Filters + Expand All */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line bg-surface/70 px-5 py-2.5">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <div className="relative w-56 sm:w-64">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line bg-surface/70 px-3.5 py-2.5 sm:px-5">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+              <div className="relative w-full sm:w-64">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
                 <input
                   value={searchQuery}

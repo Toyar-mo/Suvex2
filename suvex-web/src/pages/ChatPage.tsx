@@ -2044,9 +2044,9 @@ export function ChatPage() {
                   {currentDetail?.title || activeSessionSummary?.title || '安全智能体对话工作台'}
                 </h1>
                 {currentDetail?.project && (
-                  <Badge className="shrink-0">
-                    <Folder className="h-2.5 w-2.5 text-accent" />
-                    {currentDetail.project}
+                  <Badge className="max-w-[140px] shrink-0 sm:max-w-[220px]">
+                    <Folder className="h-2.5 w-2.5 shrink-0 text-accent" />
+                    <span className="truncate">{currentDetail.project}</span>
                   </Badge>
                 )}
                 {currentDetail && (
@@ -2267,17 +2267,19 @@ export function ChatPage() {
           </div>
         )}
 
-        {/* Pinned CTF Challenge Cockpit (keyed by challengeId to prevent cross-session state reuse) */}
+        {/* Pinned CTF Challenge Cockpit (bounded on mobile so composer stays pinned inside 100dvh) */}
         {currentDetail?.challenge && (
-          <ChallengeCockpit
-            key={currentDetail.challenge.id}
-            challengeRef={currentDetail.challenge}
-            hasChatMessages={displayBlocks.length > 0}
-            onQuickPrompt={(prompt) => void handleSend(prompt)}
-            onRefreshSession={() =>
-              activeId ? loadDetail(activeId, { silent: true }) : Promise.resolve()
-            }
-          />
+          <div className="max-h-[42dvh] shrink-0 overflow-y-auto sm:max-h-none sm:overflow-visible">
+            <ChallengeCockpit
+              key={currentDetail.challenge.id}
+              challengeRef={currentDetail.challenge}
+              hasChatMessages={displayBlocks.length > 0}
+              onQuickPrompt={(prompt) => void handleSend(prompt)}
+              onRefreshSession={() =>
+                activeId ? loadDetail(activeId, { silent: true }) : Promise.resolve()
+              }
+            />
+          </div>
         )}
 
         {/* Scrollable Message Stream */}
@@ -2410,7 +2412,7 @@ export function ChatPage() {
         )}
 
         {/* Modern Pinned Command Composer */}
-        <div className="shrink-0 border-t border-line bg-surface/90 px-4 py-3 backdrop-blur sm:px-6">
+        <div className="safe-pb shrink-0 border-t border-line bg-surface/92 px-3 py-2.5 backdrop-blur sm:px-6 sm:py-3">
           <div className="relative mx-auto max-w-4xl">
             {/* Slash Command Palette */}
             {slashMatches.length > 0 && (
