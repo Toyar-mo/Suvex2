@@ -44,11 +44,25 @@ def _headers_from_credential(kind: str, username: str, secret: str) -> dict[str,
     sec = (secret or "").strip()
     if not sec:
         return {}
+    if k == "cookie":
+        cookie_val = sec.split(":", 1)[1].strip() if sec.lower().startswith("cookie:") else sec
+        return {"Cookie": cookie_val}
     if k in ("ticket", "key"):
         low = sec.lower()
         if low.startswith("bearer ") or low.startswith("basic ") or low.startswith("token "):
             return {"Authorization": sec}
-        if "=" in sec and ";" in sec or low.startswith("session=") or low.startswith("cookie:"):
+        if (
+            low.startswith("cookie:")
+            or low.startswith("session=")
+            or ("=" in sec and ";" in sec)
+            or (
+                "=" in sec
+                and " " not in sec
+                and not sec.startswith("eyJ")
+                and len(sec.split("=", 1)[0]) <= 64
+                and sec.split("=", 1)[0].replace("_", "").replace("-", "").isalnum()
+            )
+        ):
             cookie_val = sec.split(":", 1)[1].strip() if low.startswith("cookie:") else sec
             return {"Cookie": cookie_val}
         return {"Authorization": f"Bearer {sec}"}
@@ -133,9 +147,13 @@ def _execute_matrix_sync(
         timeout=timeout,
     )
     ensure_guarded(client)
+    _AUTH_HEADER_KEYS = {"authorization", "cookie", "x-auth-token"}
+    sanitized_base = {
+        k: v for k, v in base_headers.items() if str(k).strip().lower() not in _AUTH_HEADER_KEYS
+    }
     try:
         for p in personas:
-            merged_headers = {**base_headers, **p.headers}
+            merged_headers = {**sanitized_base, **p.headers}
             try:
                 resp = client.request(method, url, headers=merged_headers, content=body)
                 content = resp.content or b""

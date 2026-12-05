@@ -51,7 +51,7 @@ def response(flow):
         "reqHeaders": req_hdrs,
         "authScheme": "bearer" if "authorization" in {k.lower() for k in flow.request.headers.keys()} else ("cookie" if "cookie" in {k.lower() for k in flow.request.headers.keys()} else "none"),
         "respBytes": len(flow.response.raw_content or b"") if flow.response else 0,
-        "respPreview": (flow.response.get_text(strict=False)[:800] if flow.response else ""),
+        "respPreview": ((flow.response.get_text(strict=False) or "")[:800] if flow.response else ""),
     }
     with open(LOG_PATH, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\\n")
@@ -78,6 +78,8 @@ def load_flows(flows_path: Path, *, limit: int = 200) -> list[dict[str, Any]]:
             except ValueError:
                 continue
     except OSError:
+        return []
+    if limit <= 0:
         return []
     return rows[-limit:]
 
@@ -134,6 +136,8 @@ def ingest_flows_to_attack_graph(
     edges_n = 0
     seen_eps: set[str] = set()
     for f in flows:
+        if not isinstance(f, dict):
+            continue
         path = str(f.get("path") or "").strip()
         if not path or is_static_asset_path(path):
             continue
@@ -143,8 +147,12 @@ def ingest_flows_to_attack_graph(
             continue
         seen_eps.add(ep_slug)
         auth_scheme = str(f.get("authScheme") or "none")
-        status_code = int(f.get("statusCode") or 0)
-        qkeys = list(f.get("queryKeys") or [])
+        try:
+            status_code = int(f.get("statusCode") or 0)
+        except (TypeError, ValueError):
+            status_code = 0
+        raw_qkeys = f.get("queryKeys")
+        qkeys = list(raw_qkeys) if isinstance(raw_qkeys, (list, tuple)) else []
         risk = 3.5 if auth_scheme != "none" else 2.0
         if any(k in path.lower() for k in ("admin", "debug", "upload", "export", "graphql", "internal")):
             risk += 2.0

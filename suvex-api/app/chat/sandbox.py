@@ -226,7 +226,7 @@ def _new_sandbox(session: ChatSession) -> Any:
         handed_over.mkdir(parents=True, exist_ok=True)
         # 若该会话绑定了 CTF 题目，把已下载到本地的题目附件同步到交接目录，
         # 让对话沙箱可以直接在 `/work/attachments/` 分析二进制/压缩包/流量包。
-        if session.challenge_id:
+        if getattr(session, "challenge_id", None):
             import shutil
             from app.kernel import attachments as kernel_attachments
 
@@ -817,7 +817,12 @@ def reaper_is_running() -> bool:
 # 只碰沙箱 —— 因为执行结果不需要落库（工具输出会由引擎写成消息）。
 
 
-def _apply_network_guard(ctx: Any, sandbox: Any) -> str | None:
+def _apply_network_guard(
+    ctx: Any,
+    sandbox: Any,
+    *,
+    allowlist_override: tuple[Any, Any] | None = None,
+) -> str | None:
     """守卫开启时，把同一份授权集合下发为容器级出站规则。
 
     失败关闭：返回错误文案而不是继续执行。网络层守卫不可用却继续跑，
@@ -829,7 +834,10 @@ def _apply_network_guard(ctx: Any, sandbox: Any) -> str | None:
 
     if not get_settings().chat_shell_scope_guard:
         return None
-    hosts, cidrs = chat_scope.allowlist(ctx)
+    if allowlist_override is not None:
+        hosts, cidrs = allowlist_override
+    else:
+        hosts, cidrs = chat_scope.allowlist(ctx)
     try:
         egress.apply(sandbox.name, hosts, cidrs)
     except egress.EgressError as exc:

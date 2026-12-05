@@ -25,9 +25,27 @@ _ACTIVE_PTYS: dict[tuple[str, str], str] = {}
 _MAX_PTYS_PER_SESSION = 6
 
 
-def _safe_id(raw: str | None) -> str:
-    cleaned = re.sub(r"[^a-zA-Z0-9_-]", "", (raw or "").strip())[:24]
+def _safe_id(raw: Any) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]", "", str(raw or "").strip())[:24]
     return cleaned or f"pty_{os.urandom(3).hex()}"
+
+
+def _safe_float(raw: Any, default: float) -> float:
+    if raw is None or raw == "":
+        return default
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_int(raw: Any, default: int) -> int:
+    if raw is None or raw == "":
+        return default
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return default
 
 
 def _tmux_name(pty_id: str) -> str:
@@ -62,9 +80,18 @@ async def tool_pty_open(ctx: Any, args: dict[str, Any]) -> str:
         if (session_id, pty_id) not in _ACTIVE_PTYS and len(owned) >= _MAX_PTYS_PER_SESSION:
             return f"失败：当前会话最多同时保留 {_MAX_PTYS_PER_SESSION} 个活跃 PTY，请先 `pty_close` 关闭不再使用的会话。"
 
+    from app.core.config import get_settings
+
+    allowlist_override = chat_scope.allowlist(ctx) if get_settings().chat_shell_scope_guard else None
+
     def _work() -> str:
-        sb = chat_sandbox.get_sandbox(ctx.session)
-        blocked_net = chat_sandbox._apply_network_guard(ctx, sb)
+        try:
+            sb = chat_sandbox.get_sandbox(ctx.session)
+        except Exception as exc:  # noqa: BLE001
+            return f"失败：无法获取对话沙箱：{type(exc).__name__}: {exc}"
+        blocked_net = chat_sandbox._apply_network_guard(
+            ctx, sb, allowlist_override=allowlist_override
+        )
         if blocked_net:
             return blocked_net
         # 幂等清理同名残留后启动隔离 tmux 会话（历史缓冲 2000 行）
@@ -99,8 +126,8 @@ async def tool_pty_send(ctx: Any, args: dict[str, Any]) -> str:
     pty_id = _safe_id(args.get("pty_id") or args.get("name"))
     data = str(args.get("input") if args.get("input") is not None else args.get("text") or "")
     enter = bool(args.get("enter", True))
-    wait_s = max(0.1, min(float(args.get("wait_seconds") or 0.6), 15.0))
-    lines = max(20, min(int(args.get("lines") or 120), 400))
+    wait_s = max(0.1, min(_safe_float(args.get("wait_seconds"), 0.6), 15.0))
+    lines = max(20, min(_safe_int(args.get("lines"), 120), 400))
 
     if data:
         blocked = chat_scope.reject_reason(ctx, text=data, tool="pty_send")
@@ -111,9 +138,18 @@ async def tool_pty_send(ctx: Any, args: dict[str, Any]) -> str:
     with _LOCK:
         tmux_sess = _ACTIVE_PTYS.get((session_id, pty_id)) or _tmux_name(pty_id)
 
+    from app.core.config import get_settings
+
+    allowlist_override = chat_scope.allowlist(ctx) if get_settings().chat_shell_scope_guard else None
+
     def _work() -> str:
-        sb = chat_sandbox.get_sandbox(ctx.session)
-        blocked_net = chat_sandbox._apply_network_guard(ctx, sb)
+        try:
+            sb = chat_sandbox.get_sandbox(ctx.session)
+        except Exception as exc:  # noqa: BLE001
+            return f"失败：无法获取对话沙箱：{type(exc).__name__}: {exc}"
+        blocked_net = chat_sandbox._apply_network_guard(
+            ctx, sb, allowlist_override=allowlist_override
+        )
         if blocked_net:
             return blocked_net
         enter_part = f"tmux send-keys -t {shlex.quote(tmux_sess)} C-m && " if enter else ""
@@ -145,13 +181,16 @@ async def tool_pty_read(ctx: Any, args: dict[str, Any]) -> str:
     from app.chat import sandbox as chat_sandbox
 
     pty_id = _safe_id(args.get("pty_id") or args.get("name"))
-    lines = max(20, min(int(args.get("lines") or 120), 500))
+    lines = max(20, min(_safe_int(args.get("lines"), 120), 500))
     session_id = getattr(getattr(ctx, "session", None), "id", "default")
     with _LOCK:
         tmux_sess = _ACTIVE_PTYS.get((session_id, pty_id)) or _tmux_name(pty_id)
 
     def _work() -> str:
-        sb = chat_sandbox.get_sandbox(ctx.session)
+        try:
+            sb = chat_sandbox.get_sandbox(ctx.session)
+        except Exception as exc:  # noqa: BLE001
+            return f"失败：无法获取对话沙箱：{type(exc).__name__}: {exc}"
         cmd = (
             f"tmux has-session -t {shlex.quote(tmux_sess)} 2>/dev/null || {{ echo 'PTY_NOT_FOUND'; exit 44; }}; "
             f"tmux capture-pane -p -t {shlex.quote(tmux_sess)} -S -{lines}"
@@ -174,7 +213,10 @@ async def tool_pty_close(ctx: Any, args: dict[str, Any]) -> str:
         tmux_sess = _ACTIVE_PTYS.pop((session_id, pty_id), None) or _tmux_name(pty_id)
 
     def _work() -> str:
-        sb = chat_sandbox.get_sandbox(ctx.session)
+        try:
+            sb = chat_sandbox.get_sandbox(ctx.session)
+        except Exception as exc:  # noqa: BLE001
+            return f"失败：无法获取对话沙箱：{type(exc).__name__}: {exc}"
         _exec_in_sandbox(sb, f"tmux kill-session -t {shlex.quote(tmux_sess)} 2>/dev/null || true", timeout=10)
         return json.dumps({"ptyId": pty_id, "status": "closed"}, ensure_ascii=False)
 

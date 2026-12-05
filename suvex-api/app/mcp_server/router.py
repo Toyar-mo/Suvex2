@@ -42,7 +42,7 @@ _MCP_TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "severity": {"type": "string", "description": "critical|high|medium|low|info"},
-                "verification": {"type": "string", "description": "verified|likely|hypothesis"},
+                "verification": {"type": "string", "description": "verified|partial|none"},
                 "status": {"type": "string", "description": "new|confirmed|fixed|retesting|closed|false_positive"},
                 "limit": {"type": "integer", "default": 20, "minimum": 1, "maximum": 100},
             },
@@ -228,11 +228,13 @@ def mcp_rpc(
             pb_limit = max(1, min(20, int(args.get("limit") or 5)))
         except (TypeError, ValueError):
             return _jsonrpc_ok(req_id, _tool_text("limit 必须为整数", is_error=True))
+        raw_domain = args.get("domain")
+        raw_cwe = args.get("cwe")
         res = pb_service.recall_playbooks(
             db,
             query=query,
-            domain=args.get("domain"),
-            cwe=args.get("cwe"),
+            domain=str(raw_domain).strip() if raw_domain is not None else None,
+            cwe=str(raw_cwe).strip() if raw_cwe is not None else None,
             limit=pb_limit,
         )
         return _jsonrpc_ok(req_id, _tool_text(res))

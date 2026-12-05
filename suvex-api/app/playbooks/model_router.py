@@ -75,7 +75,7 @@ def choose_model_route(
     st = (stage or "recon").strip().lower()
     use_tournament = (st == "stuck" or stuck_turns >= 4) and len(ranked) >= 2 and budget_tier != "cheap"
 
-    if st in ("recon", "summary") or budget_tier == "cheap":
+    if not use_tournament and (st in ("recon", "summary") or budget_tier == "cheap"):
         ordered = sorted(ranked, key=lambda x: (-int(x["verified"]), -x["cheapScore"]))
         primary = ordered[0]
         return {

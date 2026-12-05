@@ -103,17 +103,17 @@ class ActivityEventBus:
                 conn.execute(f"LISTEN {PG_NOTIFY_CHANNEL}")
                 with self._lock:
                     self._pg_connected = True
-                for notify in conn.notifies(timeout=1.5):
-                    if self._pg_stop.is_set():
-                        break
-                    payload = notify.payload or ""
-                    origin, sep, scan_id = payload.partition(":")
-                    if not sep or not scan_id or origin == self._origin_id:
-                        continue
-                    with self._lock:
-                        self._pg_received += 1
-                    self._fanout_local(scan_id)
-                # timeout 正常结束一轮 notifies()，继续检查 _pg_stop
+                while not self._pg_stop.is_set():
+                    for notify in conn.notifies(timeout=1.5):
+                        if self._pg_stop.is_set():
+                            break
+                        payload = notify.payload or ""
+                        origin, sep, scan_id = payload.partition(":")
+                        if not sep or not scan_id or origin == self._origin_id:
+                            continue
+                        with self._lock:
+                            self._pg_received += 1
+                        self._fanout_local(scan_id)
             except Exception:  # noqa: BLE001
                 with self._lock:
                     self._pg_connected = False

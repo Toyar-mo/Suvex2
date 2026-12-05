@@ -121,9 +121,13 @@ def route_model(
 ) -> dict:
     from app.playbooks.model_router import choose_model_route
 
+    try:
+        stuck_turns = int(payload.get("stuckTurns") or 0)
+    except (TypeError, ValueError) as exc:
+        raise ApiError.validation("stuckTurns 必须为整数", {"stuckTurns": "格式错误"}) from exc
     return choose_model_route(
         db,
         stage=str(payload.get("stage") or "recon"),
         budget_tier=str(payload.get("budgetTier") or "balanced"),
-        stuck_turns=int(payload.get("stuckTurns") or 0),
+        stuck_turns=stuck_turns,
     )

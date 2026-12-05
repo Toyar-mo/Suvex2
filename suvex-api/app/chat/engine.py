@@ -886,6 +886,8 @@ async def _call_model(
     #   `_supports_param` 判断签名里有没有 `tools`，避免旧网关/假网关 TypeError。
     if tools and stream_fn is not None and _supports_param(stream_fn, "tools"):
         stream_kwargs["tools"] = tools
+    if stream_fn is not None and _supports_param(stream_fn, "usage_out"):
+        stream_kwargs["usage_out"] = usage_frames
     stream_iter = gateway.chat_stream(messages, **stream_kwargs).__aiter__()
     interrupt_task: asyncio.Task[Any] | None = (
         asyncio.create_task(interrupt_bus.wait_for_interrupt(session_id))
@@ -974,7 +976,7 @@ async def _call_model(
             text=raw_text,
             source="content",
             raw={},
-            usage=parse_usage(usage_frames[-1] if usage_frames else {}),
+            usage=parse_usage({"usage": usage_frames[-1]}) if usage_frames else None,
             # ★ 取最后一个取值：正常只有一帧带它，但代理/网关吐多帧时，
             #   以最后那个为准（更接近真实收尾原因）。
             finish_reason=finish_reasons[-1] if finish_reasons else "",
@@ -3871,6 +3873,9 @@ async def _execute_tool(
         # 不是我们约定的「失败：」前缀。两者都算失败，界面上才会标红。
         return text, text.startswith(("失败：", "MCP 工具返回错误："))
     try:
+        # 集中式权限守卫：确保所有声明了 scope 的内置工具（含 Wave 1-4 工具）均强制验权，
+        # 不依赖每个实现函数手动调用 `_need_scope`。
+        _need_scope(ctx, name)
         # ★ v1.92 + v2.2：`run_shell` 走流式实现并内置容器内进程组强杀；
         #   其余工具通过 `_await_cancellable_by_stop` 接入毫秒级抢占取消。
         if name == "run_shell" and on_output is not None:
@@ -5158,12 +5163,16 @@ async def run_turn(
             )
             return result
 
-        # Wave 1：追踪本回合历史工具输出命中的 IPI 信号，驱动 Plan-Drift 敏感工具审批熔断
+        # Wave 1：追踪自最近一条用户消息以来所有工具输出命中的 IPI 信号，
+        # 避免单次无害工具输出清空前序 IPI 警报而绕过 Plan-Drift 审批熔断。
         recent_ipi_signals: list[str] = []
-        for _prev in reversed(chat_service.list_messages(db, session=session, limit=20)):
-            if _prev.role == "tool" and _prev.content:
-                recent_ipi_signals = list(ipi_guard.detect_ipi_signals(_prev.content))
+        for _prev in reversed(chat_service.list_messages(db, session=session, limit=40)):
+            if _prev.role == "user":
                 break
+            if _prev.role == "tool" and _prev.content:
+                sigs = ipi_guard.detect_ipi_signals(_prev.content)
+                if sigs:
+                    recent_ipi_signals = list(dict.fromkeys([*recent_ipi_signals, *sigs]))
 
         for name, args in actions:
             if interrupt_bus.stop_requested(session.id):
@@ -5241,7 +5250,9 @@ async def run_turn(
             )
             tool_elapsed_ms = int((time.perf_counter() - tool_started) * 1000)
             tools_used += 1
-            recent_ipi_signals = list(ipi_guard.detect_ipi_signals(output or ""))
+            new_sigs = ipi_guard.detect_ipi_signals(output or "")
+            if new_sigs:
+                recent_ipi_signals = list(dict.fromkeys([*recent_ipi_signals, *new_sigs]))
             # ★ v1.87 + v2.2：计划打回与工具纠偏额度都是**连续**额度，不是整轮总额。
             #   长多题会话里每成功执行一次真实工具，说明推进正常，连续纠偏计数清零，
             #   避免 60+ 轮任务在第 8 次偶发漏 tool_call 后失去保护。
@@ -5351,10 +5362,23 @@ async def resume_approved(
 
     result = ChatTurnResult()
 
+    if gateway is None:
+        gateway = _build_gateway(_resolve_provider(session, None), db)
+
+    from app.chat.profile_runtime import resolve_session_profile_runtime
+
+    profile_runtime = resolve_session_profile_runtime(db, session, None)
+
     # ★ v1.80：审批后续跑也要重建 MCP 目录 —— 被批准的可能正是一个
     #   `mcp__…` 动态工具，它不在 `_TOOL_IMPLS` 里，只能从目录执行。
     #   后面那轮循环复用同一个 ctx，避免再试连一遍。
-    ctx = await _build_tool_context(db, session, identity)
+    ctx = await _build_tool_context(
+        db,
+        session,
+        identity,
+        gateway=gateway,
+        allowed_tools=profile_runtime.effective_allowed_tools,
+    )
 
     output, failed = await _execute_tool(
         ctx,
@@ -5368,9 +5392,6 @@ async def resume_approved(
     )
     result.messages.append(message)
     db.commit()
-
-    if gateway is None:
-        gateway = _build_gateway(_resolve_provider(session, None), db)
 
     native_tools = _gateway_supports_tools(gateway)
     system = _system_prompt_for(
@@ -5848,10 +5869,13 @@ async def resume_approved(
             return result
 
         resume_ipi_signals: list[str] = []
-        for _prev in reversed(chat_service.list_messages(db, session=session, limit=20)):
-            if _prev.role == "tool" and _prev.content:
-                resume_ipi_signals = list(ipi_guard.detect_ipi_signals(_prev.content))
+        for _prev in reversed(chat_service.list_messages(db, session=session, limit=40)):
+            if _prev.role == "user":
                 break
+            if _prev.role == "tool" and _prev.content:
+                sigs = ipi_guard.detect_ipi_signals(_prev.content)
+                if sigs:
+                    resume_ipi_signals = list(dict.fromkeys([*resume_ipi_signals, *sigs]))
 
         for name, args in actions:
             if interrupt_bus.stop_requested(session.id):
@@ -5873,7 +5897,9 @@ async def resume_approved(
             tool_output, tool_failed = await _execute_tool(ctx, name, args)
             tool_elapsed_ms = int((time.perf_counter() - tool_started) * 1000)
             tools_used += 1
-            resume_ipi_signals = list(ipi_guard.detect_ipi_signals(tool_output or ""))
+            new_sigs = ipi_guard.detect_ipi_signals(tool_output or "")
+            if new_sigs:
+                resume_ipi_signals = list(dict.fromkeys([*resume_ipi_signals, *new_sigs]))
             tool_message = chat_service.append_tool_message(
                 db,
                 session=session,

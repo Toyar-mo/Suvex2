@@ -106,20 +106,20 @@ def emit_llm_trace(
     )
     try:
         if db is not None:
-            pb_service.record_llm_trace(
-                db,
-                run_kind=run_kind,
-                run_id=run_id,
-                provider_name=provider_name,
-                model_name=model_name,
-                prompt_tokens=prompt_tokens,
-                completion_tokens=completion_tokens,
-                cached_tokens=cached_tokens,
-                latency_ms=latency_ms,
-                status=status,
-                cost_usd=cost_usd,
-            )
-            db.commit()
+            with db.begin_nested():
+                pb_service.record_llm_trace(
+                    db,
+                    run_kind=run_kind,
+                    run_id=run_id,
+                    provider_name=provider_name,
+                    model_name=model_name,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    cached_tokens=cached_tokens,
+                    latency_ms=latency_ms,
+                    status=status,
+                    cost_usd=cost_usd,
+                )
         else:
             from app.core.db import get_session_factory
 

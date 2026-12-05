@@ -191,7 +191,11 @@ def run_ci_gate(
 ) -> dict:
     from app.benchmark.harness import run_deterministic_ci_gate
 
+    try:
+        total_cost = float(payload.get("totalCostUsd") or 0.0)
+    except (TypeError, ValueError) as exc:
+        raise ApiError.validation("totalCostUsd 必须为数字", {"totalCostUsd": "格式错误"}) from exc
     return run_deterministic_ci_gate(
         observed_results=payload.get("observedResults") if isinstance(payload.get("observedResults"), list) else None,
-        total_cost_usd=float(payload.get("totalCostUsd") or 0.0),
+        total_cost_usd=total_cost,
     )

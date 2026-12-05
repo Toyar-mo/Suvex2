@@ -39,6 +39,7 @@ def schedule(
                 handled.append(f"proof:{finding.id}:{'pass' if outcome.passed else 'fail'}")
                 continue
             except Exception:  # noqa: BLE001
+                db.rollback()
                 log.warning("确定性自动验证失败 finding=%s", finding.id, exc_info=True)
 
         # 2. 无 ProofBundle 但有 PoC/证据：仅登记持久化 AgentTask（不再启裸线程烧 LLM 自证）

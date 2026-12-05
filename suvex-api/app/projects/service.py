@@ -144,7 +144,7 @@ def upsert_asset_entity(
         stmt = stmt.where(AssetEntity.project_id.is_(None))
     else:
         stmt = stmt.where(AssetEntity.project_id == project_id)
-    row = db.execute(stmt).scalar_one_or_none()
+    row = db.execute(stmt.order_by(AssetEntity.updated_at.desc())).scalars().first()
     now = now_utc()
     if row is None:
         row = AssetEntity(

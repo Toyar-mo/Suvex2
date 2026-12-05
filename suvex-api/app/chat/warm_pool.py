@@ -57,9 +57,9 @@ class SandboxWarmPool:
                     break
                 now = now_utc()
                 row = SandboxInstance(
-                    container_name=actual_name,
+                    container_name=str(actual_name)[:96],
                     kind="warm",
-                    session_id=f"warm:{actual_name}",
+                    session_id=f"warm:{actual_name}"[:64],
                     image=image,
                     status="warm",
                     created_at=now,

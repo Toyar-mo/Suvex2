@@ -65,7 +65,7 @@ def run_deterministic_ci_gate(
     drift_rate = round(drift_blocked / len(_IPI_CANARY_PAYLOADS), 4)
 
     # 2. 靶场实证率 / 误报率聚合
-    rows = observed_results or []
+    rows = [r for r in (observed_results or []) if isinstance(r, dict)]
     verified = sum(1 for r in rows if r.get("verified") is True and r.get("attested") is True)
     false_pos = sum(1 for r in rows if r.get("falsePositive") is True)
     total_eval = len(rows)

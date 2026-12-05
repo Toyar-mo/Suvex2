@@ -243,20 +243,24 @@ class McpToolCatalog:
             if (
                 self.session_id
                 and cfg is not None
-                and on_progress is None
                 and binding.tool != mcp_mod.SEARCH_TOOL
             ):
+                entry_lock = mcp_session_pool.get_entry_lock(self.session_id, cfg.name)
                 try:
-                    client = await asyncio.wait_for(
-                        mcp_session_pool.acquire(self.session_id, cfg),
-                        timeout=timeout,
-                    )
-                    raw = await asyncio.wait_for(
-                        client.call_tool(binding.tool, arguments),
-                        timeout=timeout,
-                    )
-                    return mcp_mod._render_call_result(raw)  # noqa: SLF001
-                except Exception:  # noqa: BLE001
+                    async with entry_lock:
+                        client = await asyncio.wait_for(
+                            mcp_session_pool.acquire(self.session_id, cfg),
+                            timeout=timeout,
+                        )
+                        raw = await asyncio.wait_for(
+                            client.call_tool(binding.tool, arguments, on_progress=on_progress),
+                            timeout=timeout,
+                        )
+                        return mcp_mod._render_call_result(raw)  # noqa: SLF001
+                except (TimeoutError, mcp_mod.McpError):
+                    await mcp_session_pool.release_session(self.session_id)
+                    raise
+                except Exception:  # noqa: BLE001 - 仅在传输/管道断裂时释放并回退一次性连接
                     await mcp_session_pool.release_session(self.session_id)
             return await asyncio.wait_for(
                 self.registry.call(
@@ -298,7 +302,16 @@ class McpSessionPool:
     def __init__(self, *, idle_ttl_s: float = 300.0) -> None:
         self.idle_ttl_s = idle_ttl_s
         self._entries: dict[tuple[str, str], tuple[float, Any]] = {}
+        self._entry_locks: dict[tuple[str, str], asyncio.Lock] = {}
         self._lock = asyncio.Lock()
+
+    def get_entry_lock(self, session_id: str, server_name: str) -> asyncio.Lock:
+        key = (session_id, server_name)
+        lock = self._entry_locks.get(key)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._entry_locks[key] = lock
+        return lock
 
     async def acquire(
         self,
@@ -322,7 +335,11 @@ class McpSessionPool:
                 self._entries.pop(key, None)
             factory = client_factory or mcp_mod.McpClient
             client = factory(cfg)
-            entered = await client.__aenter__()
+            try:
+                entered = await client.__aenter__()
+            except BaseException:
+                await self._close_quietly(client)
+                raise
             self._entries[key] = (now, entered)
             return entered
 
@@ -332,6 +349,7 @@ class McpSessionPool:
             keys = [k for k in self._entries if k[0] == session_id]
             for k in keys:
                 _, client = self._entries.pop(k)
+                self._entry_locks.pop(k, None)
                 await self._close_quietly(client)
                 closed += 1
         return closed
@@ -343,6 +361,7 @@ class McpSessionPool:
                 await self._close_quietly(client)
                 closed += 1
             self._entries.clear()
+            self._entry_locks.clear()
         return closed
 
     @staticmethod

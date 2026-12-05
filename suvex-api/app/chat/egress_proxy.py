@@ -82,7 +82,10 @@ def check_egress_target(
             ips = [clean_host]
         except ValueError:
             if resolver is not None:
-                ips = resolver(clean_host, port)
+                try:
+                    ips = resolver(clean_host, port)
+                except OSError as exc:
+                    return False, f"Egress Proxy DNS 解析失败 ({clean_host}): {exc}"
             else:
                 try:
                     infos = socket.getaddrinfo(clean_host, port, type=socket.SOCK_STREAM)
@@ -152,71 +155,125 @@ class EgressProxyServer:
     async def _handle_client(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
+        piped = False
         try:
-            head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=10.0)
-        except Exception:  # noqa: BLE001
-            writer.close()
-            return
+            try:
+                head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=10.0)
+            except Exception:  # noqa: BLE001
+                return
 
-        first_line = head.split(b"\r\n", 1)[0].decode("latin-1", errors="ignore")
-        parts = first_line.split()
-        if len(parts) < 3:
-            writer.write(b"HTTP/1.1 400 Bad Request\r\n\r\n")
-            await writer.drain()
-            writer.close()
-            return
+            first_line = head.split(b"\r\n", 1)[0].decode("latin-1", errors="ignore")
+            parts = first_line.split()
+            if len(parts) < 3:
+                writer.write(b"HTTP/1.1 400 Bad Request\r\n\r\n")
+                await writer.drain()
+                return
 
-        method, target = parts[0].upper(), parts[1]
-        if method == "CONNECT":
-            host_part, _, port_str = target.rpartition(":")
-            port = int(port_str) if port_str.isdigit() else 443
-            host = host_part.strip("[]")
-        else:
-            parsed = urlsplit(target)
-            host = (parsed.hostname or "").strip()
-            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            method, target = parts[0].upper(), parts[1]
+            try:
+                if method == "CONNECT":
+                    if target.startswith("["):
+                        bracket_end = target.find("]")
+                        if bracket_end < 0:
+                            raise ValueError("unclosed IPv6 bracket")
+                        host = target[1:bracket_end].strip()
+                        rest = target[bracket_end + 1 :]
+                        if rest.startswith(":"):
+                            port = int(rest[1:])
+                        elif rest == "":
+                            port = 443
+                        else:
+                            raise ValueError("invalid CONNECT target")
+                    elif ":" in target:
+                        host_part, port_str = target.rsplit(":", 1)
+                        host = host_part.strip()
+                        port = int(port_str)
+                    else:
+                        host = target.strip()
+                        port = 443
+                else:
+                    parsed = urlsplit(target)
+                    host = (parsed.hostname or "").strip()
+                    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+                if not host or not (1 <= port <= 65535):
+                    raise ValueError("invalid host or port")
+            except ValueError:
+                writer.write(b"HTTP/1.1 400 Bad Request\r\n\r\n")
+                await writer.drain()
+                return
 
-        ok, reason = check_egress_target(
-            host,
-            port,
-            allowed_hosts=self.allowed_hosts or None,
-            allow_private=self.allow_private,
-        )
-        if not ok:
-            body = reason.encode("utf-8")
-            writer.write(
-                b"HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\n"
-                + f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
-                + body
+            def _check_and_resolve() -> tuple[bool, str, list[str]]:
+                resolved: list[str] = []
+
+                def _capture_resolver(h: str, p: int) -> list[str]:
+                    infos = socket.getaddrinfo(h, p, type=socket.SOCK_STREAM)
+                    ips = list({info[4][0] for info in infos if info and info[4]})
+                    resolved.extend(ips)
+                    return ips
+
+                ok_inner, reason_inner = check_egress_target(
+                    host,
+                    port,
+                    allowed_hosts=self.allowed_hosts or None,
+                    allow_private=self.allow_private,
+                    resolver=_capture_resolver,
+                )
+                if ok_inner and not resolved:
+                    try:
+                        ipaddress.ip_address(host.strip("[]"))
+                        resolved.append(host.strip("[]"))
+                    except ValueError:
+                        pass
+                return ok_inner, reason_inner, resolved
+
+            ok, reason, validated_ips = await asyncio.to_thread(_check_and_resolve)
+            if not ok:
+                body = reason.encode("utf-8")
+                writer.write(
+                    b"HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\n"
+                    + f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
+                    + body
+                )
+                await writer.drain()
+                return
+
+            connect_targets = validated_ips or [host]
+            up_reader = up_writer = None
+            last_exc: Exception | None = None
+            for target_ip in connect_targets:
+                try:
+                    up_reader, up_writer = await asyncio.wait_for(
+                        asyncio.open_connection(target_ip, port), timeout=10.0
+                    )
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    last_exc = exc
+            if up_reader is None or up_writer is None:
+                body = f"Upstream connect failed: {last_exc}".encode("utf-8")
+                writer.write(
+                    b"HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/plain\r\n"
+                    + f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
+                    + body
+                )
+                await writer.drain()
+                return
+
+            if method == "CONNECT":
+                writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                await writer.drain()
+            else:
+                up_writer.write(head)
+                await up_writer.drain()
+
+            piped = True
+            await asyncio.gather(
+                _pipe(reader, up_writer),
+                _pipe(up_reader, writer),
+                return_exceptions=True,
             )
-            await writer.drain()
-            writer.close()
-            return
-
-        try:
-            up_reader, up_writer = await asyncio.wait_for(
-                asyncio.open_connection(host, port), timeout=10.0
-            )
-        except Exception as exc:  # noqa: BLE001
-            body = f"Upstream connect failed: {exc}".encode("utf-8")
-            writer.write(
-                b"HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/plain\r\n"
-                + f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
-                + body
-            )
-            await writer.drain()
-            writer.close()
-            return
-
-        if method == "CONNECT":
-            writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
-            await writer.drain()
-        else:
-            up_writer.write(head)
-            await up_writer.drain()
-
-        await asyncio.gather(
-            _pipe(reader, up_writer),
-            _pipe(up_reader, writer),
-            return_exceptions=True,
-        )
+        finally:
+            if not piped:
+                try:
+                    writer.close()
+                except Exception:  # noqa: BLE001
+                    pass

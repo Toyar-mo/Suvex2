@@ -337,13 +337,11 @@ def summary_all(db: Session) -> dict:
         ).scalar_one()
     )
 
-    # 只有 findings、一次扫描都没有的目标（历史导入造成的）
+    # 从未被扫描过的资产目标（含历史导入 findings 与独立物理资产实体表）
     scan_targets = select(Scan.target).distinct()
     never_scanned = int(
         db.execute(
-            select(func.count(func.distinct(Finding.target))).where(
-                Finding.target.not_in(scan_targets)
-            )
+            select(func.count()).select_from(union).where(union.c.target.not_in(scan_targets))
         ).scalar_one()
     )
 

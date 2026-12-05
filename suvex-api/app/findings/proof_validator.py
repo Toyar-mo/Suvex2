@@ -186,9 +186,9 @@ def _default_browser_dom_runner(
         f"agent-browser open {shlex.quote(url)} --timeout 15000 >/dev/null 2>&1 && "
         f"EXPR_RES=$(agent-browser eval {shlex.quote(assert_expr)} 2>/dev/null || echo 'false') && "
         f"BODY=$(agent-browser eval 'document.documentElement.outerHTML.slice(0,4000)' 2>/dev/null || echo '') && "
-        f"python3 -c \"import json,sys; exp={expect_text!r}; expr_raw=sys.argv[1].strip().lower(); "
-        f"body=sys.argv[2]; val=expr_raw in ('true','1'); ok=val or (bool(exp) and exp in body); "
-        f"print(json.dumps({{'ok': ok, 'expr': val}}))\" \"$EXPR_RES\" \"$BODY\""
+        "python3 -c 'import json,sys; exp=sys.argv[3]; expr_raw=sys.argv[1].strip().lower(); "
+        "body=sys.argv[2]; val=expr_raw in (\"true\",\"1\"); ok=val or (bool(exp) and exp in body); "
+        f"print(json.dumps({{\"ok\": ok, \"expr\": val}}))' \"$EXPR_RES\" \"$BODY\" {shlex.quote(expect_text)}"
     )
     try:
         proc = subprocess.run(
@@ -271,7 +271,22 @@ def run_proof_bundle(
 
     factory = client_factory or _guarded_client_factory
     kind = bundle["kind"]
-    markers = tuple(str(m) for m in (bundle.get("markers") or ()))
+    raw_markers = bundle.get("markers")
+    if raw_markers is None:
+        markers: tuple[str, ...] = ()
+    elif isinstance(raw_markers, (list, tuple)):
+        markers = tuple(str(m) for m in raw_markers)
+    else:
+        raise ApiError.validation("proofBundle.markers 必须为字符串数组。")
+
+    def _safe_int(val: Any, default: int) -> int:
+        if val is None or val == "":
+            return default
+        try:
+            return int(val)
+        except (TypeError, ValueError) as exc:
+            raise ApiError.validation(f"proofBundle 数值字段格式非法：{val!r}") from exc
+
     started = time.monotonic()
 
     if kind == "http_replay":
@@ -280,7 +295,7 @@ def run_proof_bundle(
         try:
             outcome = validators.replay(
                 spec,
-                attempts=max(2, min(int(bundle.get("attempts") or 2), 5)),
+                attempts=max(2, min(_safe_int(bundle.get("attempts"), 2), 5)),
                 markers=markers,
                 client_factory=factory,
             )
@@ -331,7 +346,7 @@ def run_proof_bundle(
             url=url,
             assert_expr=assert_expr,
             expect_text=expect_text,
-            timeout_s=int(bundle.get("timeoutSeconds") or 20),
+            timeout_s=max(5, min(_safe_int(bundle.get("timeoutSeconds"), 20), 60)),
         )
         confidence = "high" if passed else "low"
         summary = (
@@ -342,7 +357,7 @@ def run_proof_bundle(
     elif kind == "sandbox_script":
         script = str(bundle["script"])
         interp = str(bundle.get("interpreter") or "python3").strip().lower()
-        expect_exit = int(bundle.get("expectExitCode", 0))
+        expect_exit = _safe_int(bundle.get("expectExitCode"), 0)
         net = str(bundle.get("network") or "none")
         if bundle.get("targetUrl"):
             _check_scope_if_enabled(db, [str(bundle["targetUrl"])])
@@ -364,7 +379,7 @@ def run_proof_bundle(
             expect_exit_code=expect_exit,
             markers=markers,
             network=net,
-            timeout_s=int(bundle.get("timeoutSeconds") or 20),
+            timeout_s=max(5, min(_safe_int(bundle.get("timeoutSeconds"), 20), 60)),
         )
         confidence = "high" if passed else "low"
         summary = (

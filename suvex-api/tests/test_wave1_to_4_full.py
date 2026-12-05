@@ -407,3 +407,26 @@ class TestWave4WebhookComplianceAndBenchmark:
         assert assets_list.status_code == 200, assets_list.text
         targets = [item["target"] for item in assets_list.json()["items"]]
         assert "https://entity-wired.test" in targets
+
+        # 5. Deep runtime audit regressions (netguard.check_url, mitm_proxy, auth_pool, harness)
+        from pathlib import Path
+
+        from app.benchmark import harness
+        from app.chat import auth_pool, mitm_proxy
+        from app.core import netguard
+
+        with pytest.raises(netguard.BlockedAddressError):
+            netguard.check_url("http://169.254.169.254/latest/meta-data/")
+        with pytest.raises(netguard.BlockedAddressError):
+            netguard.check_url("file:///etc/passwd")
+
+        assert mitm_proxy.load_flows(Path("/tmp/suvex-nonexistent-flows.jsonl"), limit=0) == []
+        hdrs = auth_pool._headers_from_credential("ticket", "alice", "JSESSIONID=xyz123")
+        assert hdrs == {"Cookie": "JSESSIONID=xyz123"}
+
+        ci = harness.run_deterministic_ci_gate(
+            observed_results=["not-a-dict", {"verified": True, "attested": True}],  # type: ignore[list-item]
+            total_cost_usd=0.25,
+        )
+        assert ci["verifiedCount"] == 1
+        assert ci["evaluatedTargets"] == 1

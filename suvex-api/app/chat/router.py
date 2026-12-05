@@ -284,15 +284,16 @@ def get_context_usage(
     latest = turn_runs.list_runs(db, session_id=session.id, limit=1)
     compactions = chat_compaction.list_for_session(db, session_id=session.id)
     latest_compaction = compactions[-1] if compactions else None
-    measured = latest[0].last_prompt_tokens if latest else 0
+    latest_run = latest[0] if latest else None
+    measured = latest_run.last_prompt_tokens if latest_run is not None else 0
     # 手动/自动压缩之后，上一次调用的 prompt tokens 已经不代表当前上下文；
     # 先退回压缩后的估算，等下一次真实调用再恢复 provider 值。
-    fresh = latest is not None and (
-        latest_compaction is None or latest_compaction.created_at <= latest[0].updated_at
+    fresh = latest_run is not None and (
+        latest_compaction is None or latest_compaction.created_at <= latest_run.updated_at
     )
     source = (
         "provider"
-        if measured > 0 and latest is not None and latest[0].usage_reported and fresh
+        if measured > 0 and latest_run is not None and latest_run.usage_reported and fresh
         else "estimate"
     )
     used = (
@@ -1675,9 +1676,24 @@ async def decide_approval(
                 f"这个工具（`{tool_name}`）已经不在可用列表里了，不能执行。",
                 {"toolName": "未知工具"},
             )
-        server = chat_mcp_tools.server_from_tool_name(
-            tool_name, session.mcp_server_names or []
-        )
+        if not identity.can("admin"):
+            raise ApiError.validation(
+                f"`{tool_name}` 属于 MCP 工具，需要「admin」权限，当前账号没有。",
+                {"scope": "admin"},
+            )
+        effective_servers = list(session.mcp_server_names or [])
+        if not effective_servers and getattr(session, "challenge_id", None):
+            try:
+                from app.kernel import service as kernel_service
+
+                for srv in kernel_service.get_mcp_servers(db):
+                    sname = str(srv.get("name") or "").strip()
+                    surl = str(srv.get("url") or "").strip().lower()
+                    if sname and (sname == "ctf2-suvex" or "ctf2.dasctf.com/api/ai/v1/mcp" in surl):
+                        effective_servers.append(sname)
+            except Exception:  # noqa: BLE001
+                pass
+        server = chat_mcp_tools.server_from_tool_name(tool_name, effective_servers)
         if server is None:
             raise ApiError.validation(
                 f"这台 MCP server 已经不在本会话的挂载名单里了（`{tool_name}`），不能执行。",

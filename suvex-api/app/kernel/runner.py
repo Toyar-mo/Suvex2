@@ -2725,7 +2725,9 @@ class LlmGateway:
                 user_indices = [
                     idx
                     for idx, m in enumerate(messages)
-                    if m.get("role") == "user" and isinstance(m.get("content"), str)
+                    if m.get("role") == "user"
+                    and isinstance(m.get("content"), str)
+                    and bool(m["content"].strip())
                 ]
                 if len(user_indices) >= 2:
                     bp = user_indices[-2]
@@ -2914,20 +2916,34 @@ class LlmGateway:
             from app.playbooks.telemetry import emit_llm_trace
 
             cached_toks = 0
-            if isinstance(parsed, dict):
-                u = parsed.get("usage") if isinstance(parsed.get("usage"), dict) else {}
+            u: dict[str, Any] = {}
+            if isinstance(parsed, dict) and isinstance(parsed.get("usage"), dict):
+                u = parsed["usage"]
                 cached_toks = int(
                     u.get("cache_read_input_tokens")
                     or (u.get("prompt_tokens_details") or {}).get("cached_tokens")
                     or 0
                 )
-            emit_llm_trace(
+            p_tok = int(
+                getattr(usage_obj, "prompt_tokens", 0)
+                or u.get("prompt_tokens")
+                or u.get("input_tokens")
+                or 0
+            )
+            c_tok = int(
+                getattr(usage_obj, "completion_tokens", 0)
+                or u.get("completion_tokens")
+                or u.get("output_tokens")
+                or 0
+            )
+            await asyncio.to_thread(
+                emit_llm_trace,
                 run_kind="llm_gateway",
                 run_id=None,
                 provider_name=self.label or ("anthropic" if self.anthropic else "openai"),
                 model_name=self.model,
-                prompt_tokens=int(getattr(usage_obj, "prompt_tokens", 0) or 0),
-                completion_tokens=int(getattr(usage_obj, "completion_tokens", 0) or 0),
+                prompt_tokens=p_tok,
+                completion_tokens=c_tok,
                 cached_tokens=cached_toks,
                 latency_ms=int((time.monotonic() - started_at) * 1000) if "started_at" in locals() else 0,
                 status="ok",
@@ -3110,11 +3126,15 @@ class LlmGateway:
                         frame = json.loads(sse_data)
                     except (TypeError, ValueError):
                         frame = None
-                    usage = frame.get("usage") if isinstance(frame, dict) else None
+                    usage = None
+                    if isinstance(frame, dict):
+                        usage = frame.get("usage")
+                        if not isinstance(usage, dict) and isinstance(frame.get("message"), dict):
+                            usage = frame["message"].get("usage")
                     if isinstance(usage, dict) and usage:
-                        stream_last_usage = usage
+                        stream_last_usage.update(usage)
                         if usage_out is not None:
-                            usage_out.append(usage)
+                            usage_out.append(dict(stream_last_usage))
                 if finish_reason is not None:
                     reason = stream_finish_reason(self.anthropic, sse_event, sse_data)
                     if reason:
@@ -3143,7 +3163,8 @@ class LlmGateway:
                     or (stream_last_usage.get("prompt_tokens_details") or {}).get("cached_tokens")
                     or 0
                 )
-                emit_llm_trace(
+                await asyncio.to_thread(
+                    emit_llm_trace,
                     run_kind="chat_stream",
                     run_id=None,
                     provider_name=self.label or ("anthropic" if self.anthropic else "openai"),

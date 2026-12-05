@@ -74,12 +74,14 @@ def create_project(payload: dict, identity: ScanDep, db: DbDep) -> dict:
     name = str(payload.get("name") or "").strip()
     if not name:
         raise ApiError.validation("项目名称不能为空", {"name": "必填"})
+    raw_slug = payload.get("slug")
+    slug_val = str(raw_slug).strip() if raw_slug is not None else None
     p = service.create_project(
         db,
         name=name,
-        slug=payload.get("slug"),
+        slug=slug_val or None,
         description=str(payload.get("description") or ""),
-        created_by=identity.user_id or identity.label,
+        created_by=(identity.user_id or identity.token_id or identity.label)[:64],
     )
     return _ser_project(p)
 
@@ -89,7 +91,7 @@ def set_member_role(project_id: str, payload: dict, identity: ScanDep, db: DbDep
     if db.get(Project, project_id) is None:
         raise ApiError.not_found("项目")
     service.require_project_role(db, project_id=project_id, identity=identity, min_role="admin")
-    uid = str(payload.get("userId") or "").strip()
+    uid = str(payload.get("userId") or "").strip()[:64]
     role = str(payload.get("role") or "analyst").strip().lower()
     if not uid:
         raise ApiError.validation("userId 不能为空")
@@ -133,14 +135,18 @@ def upsert_asset_entity(payload: dict, identity: ScanDep, db: DbDep) -> dict:
     target = str(payload.get("target") or "").strip()
     if not target:
         raise ApiError.validation("target 不能为空")
+    try:
+        risk_score = float(payload.get("riskScore") or 0.0)
+    except (TypeError, ValueError) as exc:
+        raise ApiError.validation("riskScore 必须为数字", {"riskScore": "格式错误"}) from exc
     row = service.upsert_asset_entity(
         db,
         target=target,
-        project_id=str(project_id) if project_id else None,
+        project_id=str(project_id)[:64] if project_id else None,
         kind=str(payload.get("kind") or "web"),
         owner=str(payload.get("owner") or ""),
         tags=payload.get("tags") if isinstance(payload.get("tags"), list) else None,
-        risk_score=float(payload.get("riskScore") or 0.0),
+        risk_score=risk_score,
         notes=str(payload.get("notes") or ""),
     )
     return _ser_asset(row)
@@ -153,12 +159,13 @@ def create_run(payload: dict, identity: ScanDep, db: DbDep) -> dict:
         if db.get(Project, str(project_id)) is None:
             raise ApiError.not_found("项目")
         service.require_project_role(db, project_id=str(project_id), identity=identity, min_role="operator")
+    raw_eng = payload.get("engagementId")
     row = service.create_execution_run(
         db,
         mode=str(payload.get("mode") or "engagement"),
         autonomy_level=str(payload.get("autonomyLevel") or "supervised"),
-        engagement_id=payload.get("engagementId"),
-        project_id=str(project_id) if project_id else None,
+        engagement_id=str(raw_eng).strip()[:64] if raw_eng else None,
+        project_id=str(project_id)[:64] if project_id else None,
         initial_checkpoint=payload.get("checkpoint") if isinstance(payload.get("checkpoint"), dict) else None,
     )
     return _ser_run(row)

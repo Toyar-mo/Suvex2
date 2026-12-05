@@ -524,11 +524,34 @@ def ensure_guarded(client: httpx.AsyncClient | httpx.Client) -> None:
         _guard_pool(pool, is_async=_pool_is_async(pool))
 
 
+def check_url(url: str) -> list[str]:
+    """校验 URL 的协议、字面量主机与 DNS 解析结果均不命中 link-local/元数据黑名单。
+
+    返回经过校验的 IP 地址列表；任一命中或协议非法即抛出 `BlockedAddressError`。
+    """
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit((url or "").strip())
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise BlockedAddressError(f"[netguard] 非法 URL（仅允许 http/https 且需包含主机名）：{url!r}")
+    host = parsed.hostname
+    try:
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    except ValueError as exc:
+        raise BlockedAddressError(f"[netguard] 非法端口：{url!r}") from exc
+    if hostguard.is_blocked_host(host):
+        raise _blocked(host, host)
+    addresses = _resolve_sync(host, port)
+    _check_addresses(host, addresses)
+    return addresses
+
+
 __all__ = [
     "BlockedAddressError",
     "GuardedAsyncBackend",
     "GuardedAsyncTransport",
     "GuardedHTTPTransport",
     "GuardedSyncBackend",
+    "check_url",
     "ensure_guarded",
 ]

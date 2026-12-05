@@ -287,7 +287,7 @@ def pr_diff_analyze(
             title=f"PR 微渗透: {pr_title or '增量变更'}"[:200],
             objective=f"{plan['summary']}\n目标环境: {base_url or '(待指定)'}",
             scope=base_url,
-            created_by=identity.user_id or identity.label,
+            created_by=(identity.user_id or identity.token_id or identity.label)[:80],
         )
         step_id_to_intent_id: dict[str, str] = {}
         for step in plan["planSteps"]:
