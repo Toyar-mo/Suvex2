@@ -117,6 +117,12 @@ def sanitize_untrusted_text(text: str) -> tuple[str, list[str]]:
     return cleaned, signals
 
 
+def detect_ipi_signals(text: str) -> list[str]:
+    """返回不可信文本命中的高置信度 IPI 信号列表（不修改原文）。"""
+    _, signals = sanitize_untrusted_text(text)
+    return signals
+
+
 def wrap_untrusted_output(
     text: str,
     *,
@@ -193,6 +199,7 @@ def plan_drift_escalation_reason(
 __all__ = [
     "IPI_SYSTEM_BOUNDARY_RULE",
     "PLAN_DRIFT_SENSITIVE_TOOLS",
+    "detect_ipi_signals",
     "plan_drift_escalation_reason",
     "sanitize_untrusted_text",
     "session_nonce",

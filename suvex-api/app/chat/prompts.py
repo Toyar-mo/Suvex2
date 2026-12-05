@@ -1152,6 +1152,52 @@ _TOOL_PARAM_SCHEMAS: dict[str, dict[str, object]] = {
         },
         "required": ["pty_id"],
     },
+    "record_auth_session": {
+        "type": "object",
+        "properties": {
+            "target": {
+                "type": "string",
+                "description": "目标 URL 或主机名（如 https://app.example.com）",
+            },
+            "username": {
+                "type": "string",
+                "description": "账号或角色标识（如 alice / role_admin）",
+            },
+            "auth_material": {
+                "type": "string",
+                "description": "会话凭据原文（Cookie、Bearer Token 或 Authorization 值），密文落库且永不回显",
+            },
+            "kind": {
+                "type": "string",
+                "description": "凭据类型（默认 ticket，可选 cookie / bearer / jwt / api_key）",
+            },
+            "notes": {
+                "type": "string",
+                "description": "可选备注（如获取方式、权限角色说明）",
+            },
+        },
+        "required": ["target", "username", "auth_material"],
+    },
+    "proxy_search": {
+        "type": "object",
+        "properties": {
+            "q": {
+                "type": "string",
+                "description": "可选搜索关键字（匹配 URL、Host、状态码或请求头）",
+            },
+            "method": {
+                "type": "string",
+                "description": "可选 HTTP 方法过滤（如 GET / POST / PUT）",
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "返回最大条数（默认 30）",
+            },
+        },
+        "required": [],
+    },
     "add_agent_intent": {
         "type": "object",
         "properties": {

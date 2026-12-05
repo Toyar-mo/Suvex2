@@ -394,6 +394,9 @@ class TestWave4WebhookComplianceAndBenchmark:
         assert "proxy_search" in chat_prompts.CHAT_TOOL_NAMES
         assert "record_auth_session" in chat_engine._TOOL_IMPLS
         assert "proxy_search" in chat_engine._TOOL_IMPLS
+        built_schemas = chat_prompts.build_tools_schema()
+        schema_names = {entry["function"]["name"] for entry in built_schemas}
+        assert schema_names == set(chat_prompts.CHAT_TOOL_NAMES)
 
         ent = ready_client.post(
             "/api/v1/projects/assets/entities",

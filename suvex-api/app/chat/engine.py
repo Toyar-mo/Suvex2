@@ -98,6 +98,7 @@ from app.chat.stream import (
     EVENT_TOOL_PROGRESS,
     Emit,
 )
+from app.core import ipi_guard
 from app.core.errors import ApiError
 
 _log = logging.getLogger(__name__)
@@ -5159,7 +5160,7 @@ async def run_turn(
 
         # Wave 1：追踪本回合历史工具输出命中的 IPI 信号，驱动 Plan-Drift 敏感工具审批熔断
         recent_ipi_signals: list[str] = []
-        for _prev in reversed(chat_service.list_messages(db, session.id)):
+        for _prev in reversed(chat_service.list_messages(db, session=session, limit=20)):
             if _prev.role == "tool" and _prev.content:
                 recent_ipi_signals = list(ipi_guard.detect_ipi_signals(_prev.content))
                 break
@@ -5847,7 +5848,7 @@ async def resume_approved(
             return result
 
         resume_ipi_signals: list[str] = []
-        for _prev in reversed(chat_service.list_messages(db, session.id)):
+        for _prev in reversed(chat_service.list_messages(db, session=session, limit=20)):
             if _prev.role == "tool" and _prev.content:
                 resume_ipi_signals = list(ipi_guard.detect_ipi_signals(_prev.content))
                 break
