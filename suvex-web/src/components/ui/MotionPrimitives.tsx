@@ -44,7 +44,7 @@ export function ScrollProgressRail({ className }: { className?: string }) {
     >
       <div
         ref={barRef}
-        className="h-full w-full origin-left bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-400 transition-opacity duration-200"
+        className="h-full w-full origin-left bg-gradient-to-r from-[#f08a4b] via-accent to-[#d6264f] transition-opacity duration-200 dark:from-[#ffb38a] dark:via-accent dark:to-[#ff3d6e]"
         style={{ transform: 'scaleX(0)', opacity: 0 }}
       />
     </div>

@@ -83,43 +83,43 @@ export type ShaderPalette = 'indigo' | 'ctf' | 'studio'
 
 const DARK_PALETTES: Record<ShaderPalette, [number[], number[], number[], number[]]> = {
   indigo: [
-    [0.055, 0.059, 0.082], // deep obsidian
-    [0.145, 0.165, 0.365], // royal indigo
-    [0.345, 0.275, 0.685], // editorial violet
-    [0.145, 0.565, 0.685], // telemetry cyan
+    [0.028, 0.032, 0.04], // deep obsidian
+    [0.14, 0.08, 0.06], // warm burnt umber
+    [0.52, 0.21, 0.09], // ember vermilion
+    [0.08, 0.36, 0.34], // signal teal
   ],
   ctf: [
-    [0.052, 0.062, 0.082],
-    [0.105, 0.255, 0.345], // cyber teal-indigo
-    [0.325, 0.285, 0.725], // indigo pulse
-    [0.125, 0.645, 0.505], // flag emerald
+    [0.028, 0.036, 0.044],
+    [0.05, 0.22, 0.21], // deep teal
+    [0.1, 0.42, 0.38], // verification signal
+    [0.46, 0.2, 0.1], // ember highlight
   ],
   studio: [
-    [0.055, 0.058, 0.078],
-    [0.165, 0.175, 0.295],
-    [0.315, 0.295, 0.585],
-    [0.445, 0.345, 0.645],
+    [0.03, 0.032, 0.038],
+    [0.12, 0.11, 0.1],
+    [0.34, 0.17, 0.11],
+    [0.48, 0.28, 0.18],
   ],
 }
 
 const LIGHT_PALETTES: Record<ShaderPalette, [number[], number[], number[], number[]]> = {
   indigo: [
-    [0.945, 0.960, 0.996], // luminous cool porcelain
-    [0.755, 0.805, 0.995], // periwinkle indigo silk
-    [0.845, 0.750, 0.995], // orchid violet bloom
-    [0.645, 0.895, 0.985], // glacial sky cyan
+    [0.961, 0.965, 0.953], // warm architectural stone (#f5f6f3)
+    [0.985, 0.895, 0.845], // warm apricot blush
+    [0.96, 0.84, 0.78], // soft terracotta light
+    [0.86, 0.945, 0.935], // faint teal mist
   ],
   ctf: [
-    [0.935, 0.972, 0.985], // crisp ice-mint base
-    [0.655, 0.875, 0.978], // cerulean azure wave
-    [0.775, 0.800, 0.992], // electric periwinkle
-    [0.625, 0.935, 0.835], // luminous mint emerald
+    [0.955, 0.968, 0.962],
+    [0.84, 0.945, 0.935],
+    [0.95, 0.92, 0.885],
+    [0.82, 0.93, 0.9],
   ],
   studio: [
-    [0.978, 0.962, 0.948], // warm gallery porcelain
-    [0.978, 0.845, 0.765], // sunlit apricot peach
-    [0.815, 0.785, 0.992], // soft iris lavender
-    [0.982, 0.795, 0.865], // rose quartz mist
+    [0.965, 0.962, 0.948],
+    [0.975, 0.905, 0.86],
+    [0.94, 0.935, 0.915],
+    [0.97, 0.86, 0.82],
   ],
 }
 
@@ -269,8 +269,8 @@ export function MeshAuroraShader({
       className={cn(
         'pointer-events-none h-full w-full block',
         theme === 'dark'
-          ? 'bg-[radial-gradient(circle_at_25%_20%,rgba(99,102,241,0.24),transparent_55%),radial-gradient(circle_at_80%_75%,rgba(56,189,248,0.16),transparent_50%)]'
-          : 'bg-[radial-gradient(circle_at_22%_18%,rgba(129,140,248,0.32),transparent_54%),radial-gradient(circle_at_78%_72%,rgba(56,189,248,0.28),transparent_52%),radial-gradient(circle_at_55%_45%,rgba(192,132,252,0.22),transparent_55%)]',
+          ? 'bg-[radial-gradient(circle_at_25%_20%,rgba(255,106,43,0.18),transparent_55%),radial-gradient(circle_at_80%_75%,rgba(94,234,212,0.12),transparent_50%)]'
+          : 'bg-[radial-gradient(circle_at_22%_18%,rgba(226,80,14,0.14),transparent_54%),radial-gradient(circle_at_78%_72%,rgba(13,148,136,0.12),transparent_52%)]',
         className,
       )}
     />
@@ -337,8 +337,8 @@ export function DotWarpCanvas({
     const draw = (now: number) => {
       if (!document.hidden && width > 0 && height > 0) {
         ctx!.clearRect(0, 0, width, height)
-        const baseColor = theme === 'dark' ? '148, 163, 184' : '71, 85, 105'
-        const accentColor = theme === 'dark' ? '129, 140, 248' : '79, 70, 229'
+        const baseColor = theme === 'dark' ? '148, 156, 166' : '74, 78, 84'
+        const accentColor = theme === 'dark' ? '255, 106, 43' : '226, 80, 14'
         const t = now * 0.0014
         const radius = 150
 

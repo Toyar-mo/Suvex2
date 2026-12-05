@@ -43,7 +43,7 @@ import type {
   TokenUsageTrendOut,
 } from '@/types/api'
 import { Badge, Button, Card, EmptyState, OptionSwitcher, Skeleton } from '@/components/ui/primitives'
-import { MeshAuroraShader, SpotlightCard } from '@/components/ui/ShaderCanvas'
+import { SpotlightCard } from '@/components/ui/ShaderCanvas'
 import { TactileAppIcon } from '@/components/ui/AppIcons'
 import { KineticNumber, ScrollReveal } from '@/components/ui/MotionPrimitives'
 import { cn } from '@/lib/cn'
@@ -72,18 +72,17 @@ function feedVisualFor(type: string): FeedVisual {
       return {
         label: '工具执行',
         group: 'tool',
-        nodeCls: 'border-indigo-400/40 bg-indigo-500/10 text-indigo-500 dark:text-indigo-400',
-        badgeCls:
-          'border-indigo-300/60 bg-indigo-50/70 text-indigo-700 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300',
+        nodeCls: 'border-accent/35 bg-accent-soft text-accent-ink',
+        badgeCls: 'border-accent/25 bg-accent-soft text-accent-ink',
         icon: 'tool',
       }
     case 'reasoning':
       return {
         label: '推理思考',
         group: 'other',
-        nodeCls: 'border-violet-400/40 bg-violet-500/10 text-violet-500 dark:text-violet-400',
+        nodeCls: 'border-teal-400/40 bg-teal-500/10 text-teal-600 dark:text-teal-400',
         badgeCls:
-          'border-violet-300/60 bg-violet-50/70 text-violet-700 dark:border-violet-800/70 dark:bg-violet-950/60 dark:text-violet-300',
+          'border-teal-300/60 bg-teal-50/70 text-teal-700 dark:border-teal-800/70 dark:bg-teal-950/60 dark:text-teal-300',
         icon: 'reasoning',
       }
     case 'discovery':
@@ -396,20 +395,14 @@ export function OverviewPage() {
 
   return (
     <div>
-      {/* Cinematic Shader Telemetry Hero */}
+      {/* Architectural Telemetry Plate Header */}
       <ScrollReveal>
-        <div className="relative mb-6 overflow-hidden rounded-2xl border border-line bg-surface shadow-elevated ring-1 ring-inset ring-white/80 dark:ring-white/5">
-          <div className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-75">
-            <MeshAuroraShader palette="indigo" speed={0.75} />
-            <div className="fluted-glass absolute inset-0 opacity-30 dark:opacity-20" />
-            <div className="absolute inset-0 bg-gradient-to-r from-surface/78 via-surface/48 to-surface/14 dark:from-surface/92 dark:via-surface/72 dark:to-surface/55" />
-          </div>
-
+        <div className="arch-plate-header mb-6 rounded-2xl border border-line shadow-editorial">
           <div className="relative z-10 flex flex-col gap-3.5 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
             <div className="flex items-center gap-3">
               <TactileAppIcon variant="overview" size={40} />
               <h1 className="text-lg font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
-                <span className="kinetic-gradient-text">全局态势总览</span>
+                全局态势总览
               </h1>
             </div>
 
@@ -419,19 +412,18 @@ export function OverviewPage() {
                 size="sm"
                 loading={refreshing}
                 onClick={() => void load(true)}
-                className="bg-surface/80 backdrop-blur"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 刷新
               </Button>
               <Link to="/missions">
-                <Button variant="secondary" size="sm" className="bg-surface/80 backdrop-blur">
+                <Button variant="secondary" size="sm">
                   <GitBranch className="h-3.5 w-3.5" />
                   作战图
                 </Button>
               </Link>
               <Link to="/chat?new=1">
-                <Button variant="secondary" size="sm" className="bg-surface/80 backdrop-blur">
+                <Button variant="secondary" size="sm">
                   <MessagesSquare className="h-3.5 w-3.5" />
                   新建对话
                 </Button>
@@ -445,8 +437,8 @@ export function OverviewPage() {
             </div>
           </div>
 
-          {/* Live System Telemetry Strip integrated into Hero Footer */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 border-t border-line/80 bg-surface/75 px-4 py-2.5 backdrop-blur sm:px-6 sm:py-3">
+          {/* Live System Telemetry Strip integrated into Header Footer */}
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 border-t border-line/80 bg-subtle/55 px-4 py-2.5 sm:px-6 sm:py-3">
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <Badge
                 pulse={sseLive}

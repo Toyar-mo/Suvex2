@@ -7,7 +7,7 @@ import { useTheme } from '@/lib/theme'
 import { checkPasswordStrength } from '@/lib/format'
 import { BrandMark } from '@/components/layout/AppShell'
 import { Button, Input } from '@/components/ui/primitives'
-import { DotWarpCanvas, MeshAuroraShader, SpotlightCard } from '@/components/ui/ShaderCanvas'
+import { SpotlightCard } from '@/components/ui/ShaderCanvas'
 import { SuvexAppIcon } from '@/components/ui/AppIcons'
 import { ScrollReveal } from '@/components/ui/MotionPrimitives'
 import { cn } from '@/lib/cn'
@@ -22,16 +22,10 @@ function AuthCanvas({
   const { theme, toggleTheme } = useTheme()
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-canvas px-4 py-8 text-ink">
-      {/* Live WebGL Mesh Aurora + Cursor-Reactive Dot Matrix Backdrop */}
-      <div className="pointer-events-none absolute inset-0 z-0">
-        <MeshAuroraShader palette="indigo" speed={0.85} className="opacity-100 dark:opacity-90" />
-        <div className="absolute inset-0 opacity-80 dark:opacity-75">
-          <DotWarpCanvas gap={30} />
-        </div>
-        <div className="fluted-glass absolute inset-0 opacity-35 dark:opacity-20" />
-        <div className="absolute inset-0 bg-gradient-to-b from-canvas/10 via-transparent to-canvas/55 dark:from-canvas/30 dark:via-transparent dark:to-canvas/75" />
-      </div>
+    <div className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-canvas px-4 py-8 text-ink">
+      {/* Architectural Drafting Grid + Warm Horizon Aura */}
+      <div className="arch-grid-masked pointer-events-none absolute inset-0 z-0" />
+      <div className="arch-horizon top-[42vh] z-0 opacity-75" aria-hidden="true" />
 
       <div className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between">
         <Link to="/">
@@ -40,7 +34,7 @@ function AuthCanvas({
         <button
           type="button"
           onClick={(e) => toggleTheme(e)}
-          className="rounded-lg border border-line bg-surface/80 p-2 text-ink-secondary backdrop-blur transition-all hover:border-line-strong hover:text-ink active:scale-90"
+          className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-line-strong/80 bg-surface/85 text-ink-secondary backdrop-blur transition-all hover:border-line-strong hover:text-ink active:scale-90"
           aria-label="切换主题"
         >
           {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
@@ -50,8 +44,8 @@ function AuthCanvas({
       <main className="relative z-10 mx-auto my-10 w-full max-w-[432px]">
         <ScrollReveal>
           <SpotlightCard
-            intensity="vivid"
-            className="border-line-strong/80 bg-surface/92 p-7 shadow-dialog ring-1 ring-inset ring-white/85 backdrop-blur-xl dark:border-line-strong/70 dark:bg-surface/85 dark:ring-white/5"
+            intensity="normal"
+            className="rounded-2xl border-line-strong/80 bg-surface p-7 shadow-plate"
           >
             <div className="mb-6">
               <div className="mb-4 inline-flex">

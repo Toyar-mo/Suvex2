@@ -261,7 +261,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
                 height: `${indicator.height}px`,
                 opacity: indicator.visible ? 1 : 0,
               }}
-              className="pointer-events-none absolute left-3 top-0 z-10 w-[3px] rounded-full bg-accent shadow-[0_0_8px_rgba(79,70,229,0.5)] transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="pointer-events-none absolute left-3 top-0 z-10 w-[3px] rounded-full bg-accent shadow-[0_0_8px_rgba(var(--accent-rgb),0.45)] transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             />
           )}
           {/* P1-4：7 核心区主导航（精简信息架构，老路由全部收纳进下方可折叠专业模块且保持直达兼容） */}
@@ -513,8 +513,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
           fillsViewport && 'h-full min-h-0 overflow-hidden',
         )}
       >
-        {/* Mobile Topbar */}
-        <header className="safe-pt sticky top-0 z-30 flex min-h-[3.25rem] shrink-0 items-center justify-between gap-2 border-b border-line bg-surface/92 px-3 py-1.5 backdrop-blur-md md:hidden">
+        {/* Mobile Topbar (Apple Liquid Glass functional bar) */}
+        <header className="apple-glass safe-pt sticky top-0 z-30 flex min-h-[3.25rem] shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-1.5 md:hidden">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -581,11 +581,11 @@ export function AppShell({ children }: { children?: ReactNode }) {
           )}
         </main>
 
-        {/* Mobile Bottom Tab Bar (5 core destinations, hidden on full-viewport chat/activity streams) */}
+        {/* Mobile Bottom Tab Bar (Apple Liquid Glass functional bar) */}
         {!fillsViewport && (
           <nav
             aria-label="移动端底部导航"
-            className="safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/92 backdrop-blur-md md:hidden"
+            className="apple-glass safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-line md:hidden"
           >
             <div className="grid grid-cols-5 px-1 py-1">
               {mobileDockItems.map((item) => {

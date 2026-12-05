@@ -48,7 +48,7 @@ export const SCAN_STATUS_META: Record<
   },
   running: {
     label: '运行中',
-    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/70',
+    badge: 'bg-accent-soft text-accent-ink border-accent/25',
     pulse: true,
   },
   completed: {
@@ -68,7 +68,7 @@ export const SCAN_STATUS_META: Record<
 export const FINDING_STATUS_META: Record<FindingStatus, { label: string; badge: string }> = {
   new: {
     label: '待研判',
-    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-900',
+    badge: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-900',
   },
   confirmed: {
     label: '已确认',

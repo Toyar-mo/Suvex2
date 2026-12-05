@@ -34,7 +34,7 @@ export function SuvexAppIcon({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={cn(
-        'shrink-0 select-none drop-shadow-[0_4px_12px_rgba(79,70,229,0.28)] transition-transform duration-300 ease-out',
+        'shrink-0 select-none drop-shadow-[0_4px_12px_rgba(226,80,14,0.22)] transition-transform duration-300 ease-out',
         animated && 'hover:-translate-y-0.5 hover:scale-[1.04]',
         className,
       )}
@@ -42,28 +42,28 @@ export function SuvexAppIcon({
     >
       <defs>
         <linearGradient id={bgId} x1="8" y1="4" x2="56" y2="62" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#312E81" />
-          <stop offset="48%" stopColor="#1E1B4B" />
-          <stop offset="100%" stopColor="#0F101A" />
+          <stop offset="0%" stopColor="#23272F" />
+          <stop offset="52%" stopColor="#121417" />
+          <stop offset="100%" stopColor="#07080A" />
         </linearGradient>
         <linearGradient id={rimId} x1="12" y1="2" x2="52" y2="62" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#C7D2FE" stopOpacity="0.68" />
-          <stop offset="42%" stopColor="#818CF8" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.45" />
+          <stop offset="0%" stopColor="#F5F6F3" stopOpacity="0.52" />
+          <stop offset="46%" stopColor="#FF8E5C" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#5EEAD4" stopOpacity="0.34" />
         </linearGradient>
         <linearGradient id={prismId} x1="18" y1="14" x2="46" y2="52" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#EEF2FF" />
-          <stop offset="52%" stopColor="#A5B4FC" />
-          <stop offset="100%" stopColor="#6366F1" />
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="56%" stopColor="#E6E9E4" />
+          <stop offset="100%" stopColor="#B8C0B8" />
         </linearGradient>
         <radialGradient id={coreId} cx="50%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
-          <stop offset="55%" stopColor="#818CF8" stopOpacity="0.88" />
-          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.95" />
+          <stop offset="0%" stopColor="#FFE4D6" stopOpacity="0.98" />
+          <stop offset="52%" stopColor="#FF6A2B" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#E2500E" stopOpacity="1" />
         </radialGradient>
-        <radialGradient id={glowId} cx="50%" cy="22%" r="60%">
-          <stop offset="0%" stopColor="#818CF8" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#818CF8" stopOpacity="0" />
+        <radialGradient id={glowId} cx="72%" cy="22%" r="62%">
+          <stop offset="0%" stopColor="#FF6A2B" stopOpacity="0.38" />
+          <stop offset="100%" stopColor="#FF6A2B" stopOpacity="0" />
         </radialGradient>
       </defs>
 
@@ -75,13 +75,13 @@ export function SuvexAppIcon({
       <path
         d="M18 3.5H46C53.5 3.5 59.5 9.2 60.4 16.5C57.5 11.2 51.8 7.5 45.2 7.5H18.8C12.2 7.5 6.5 11.2 3.6 16.5C4.5 9.2 10.5 3.5 18 3.5Z"
         fill="white"
-        fillOpacity="0.16"
+        fillOpacity="0.14"
       />
       {/* Specular Rim Stroke */}
       <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke={`url(#${rimId})`} strokeWidth="1.5" />
 
       {/* Subtle Orbital Radar Ring */}
-      <circle cx="32" cy="33" r="19" stroke="#818CF8" strokeOpacity="0.22" strokeWidth="1.25" strokeDasharray="4 4" />
+      <circle cx="32" cy="33" r="19" stroke="#EEF1F3" strokeOpacity="0.16" strokeWidth="1.25" strokeDasharray="4 4" />
 
       {/* Soft-3D Geometric Sentinel S-Prism */}
       <path
@@ -96,9 +96,9 @@ export function SuvexAppIcon({
         fillOpacity="0.65"
       />
 
-      {/* Luminous Autonomous Beacon Orb */}
-      <circle cx="47.5" cy="17" r="6" fill="#38BDF8" fillOpacity="0.26" />
-      <circle cx="47.5" cy="17" r="3.4" fill={`url(#${coreId})`} />
+      {/* Luminous Ember Autonomous Beacon Orb */}
+      <circle cx="47.5" cy="17" r="6.2" fill="#FF6A2B" fillOpacity="0.28" />
+      <circle cx="47.5" cy="17" r="3.5" fill={`url(#${coreId})`} />
       <circle cx="46.6" cy="16.1" r="1.05" fill="white" />
     </svg>
   )
@@ -115,34 +115,34 @@ const TACTILE_THEMES: Record<
   }
 > = {
   overview: {
-    bg: ['#4F46E5', '#1E1B4B'],
-    rim: 'rgba(199, 210, 254, 0.55)',
-    glow: 'rgba(99, 102, 241, 0.35)',
+    bg: ['#E2500E', '#7C2D12'],
+    rim: 'rgba(255, 214, 196, 0.5)',
+    glow: 'rgba(226, 80, 14, 0.28)',
   },
   ctf: {
-    bg: ['#0EA5E9', '#312E81'],
-    rim: 'rgba(186, 230, 253, 0.6)',
-    glow: 'rgba(14, 165, 233, 0.35)',
+    bg: ['#0D9488', '#115E59'],
+    rim: 'rgba(153, 246, 228, 0.5)',
+    glow: 'rgba(13, 148, 136, 0.28)',
   },
   chat: {
-    bg: ['#7C3AED', '#2E1065'],
-    rim: 'rgba(221, 214, 254, 0.55)',
-    glow: 'rgba(124, 58, 237, 0.35)',
+    bg: ['#272B33', '#121417'],
+    rim: 'rgba(238, 241, 243, 0.35)',
+    glow: 'rgba(18, 20, 23, 0.25)',
   },
   activity: {
-    bg: ['#10B981', '#064E3B'],
-    rim: 'rgba(167, 243, 208, 0.55)',
-    glow: 'rgba(16, 185, 129, 0.32)',
+    bg: ['#059669', '#064E3B'],
+    rim: 'rgba(167, 243, 208, 0.5)',
+    glow: 'rgba(5, 150, 105, 0.26)',
   },
   security: {
-    bg: ['#F59E0B', '#78350F'],
-    rim: 'rgba(253, 230, 138, 0.55)',
-    glow: 'rgba(245, 158, 11, 0.32)',
+    bg: ['#D97706', '#78350F'],
+    rim: 'rgba(253, 230, 138, 0.5)',
+    glow: 'rgba(217, 119, 6, 0.26)',
   },
   mcp: {
-    bg: ['#EC4899', '#4C1D95'],
-    rim: 'rgba(251, 207, 232, 0.55)',
-    glow: 'rgba(236, 72, 153, 0.32)',
+    bg: ['#0284C7', '#0C4A6E'],
+    rim: 'rgba(186, 230, 253, 0.5)',
+    glow: 'rgba(2, 132, 199, 0.26)',
   },
 }
 
@@ -212,9 +212,9 @@ export function TactileAppIcon({
         <>
           <rect x="12" y="14" width="24" height="17" rx="6" fill="white" fillOpacity="0.95" />
           <path d="M18 30.5L15 35.5L22.5 31" fill="white" fillOpacity="0.95" />
-          <circle cx="19" cy="22.5" r="2" fill="#4C1D95" />
-          <circle cx="24" cy="22.5" r="2" fill="#7C3AED" />
-          <circle cx="29" cy="22.5" r="2" fill="#38BDF8" />
+          <circle cx="19" cy="22.5" r="2" fill="#121417" />
+          <circle cx="24" cy="22.5" r="2" fill="#E2500E" />
+          <circle cx="29" cy="22.5" r="2" fill="#0D9488" />
         </>
       )}
       {variant === 'activity' && (
@@ -275,28 +275,28 @@ export interface ModuleVisualTheme {
 }
 
 export const MODULE_THEMES: Record<string, ModuleVisualTheme> = {
-  overview: { from: '#4F46E5', to: '#1E1B4B', rim: 'rgba(199,210,254,0.55)', glow: 'rgba(99,102,241,0.34)', shader: 'indigo' },
-  engagements: { from: '#2563EB', to: '#1E3A8A', rim: 'rgba(191,219,254,0.55)', glow: 'rgba(37,99,235,0.34)', shader: 'indigo' },
-  chat: { from: '#7C3AED', to: '#2E1065', rim: 'rgba(221,214,254,0.55)', glow: 'rgba(124,58,237,0.34)', shader: 'indigo' },
-  scans: { from: '#2563EB', to: '#1E3A8A', rim: 'rgba(191,219,254,0.55)', glow: 'rgba(37,99,235,0.34)', shader: 'ctf' },
-  missions: { from: '#6366F1', to: '#3B0764', rim: 'rgba(224,231,255,0.55)', glow: 'rgba(99,102,241,0.34)', shader: 'studio' },
-  activity: { from: '#10B981', to: '#064E3B', rim: 'rgba(167,243,208,0.55)', glow: 'rgba(16,185,129,0.32)', shader: 'ctf' },
-  intranet: { from: '#475569', to: '#1E1B4B', rim: 'rgba(203,213,225,0.50)', glow: 'rgba(99,102,241,0.28)', shader: 'studio' },
-  findings: { from: '#E11D48', to: '#7F1D1D', rim: 'rgba(254,205,211,0.55)', glow: 'rgba(225,29,72,0.32)', shader: 'studio' },
-  assets: { from: '#0284C7', to: '#1E3A8A', rim: 'rgba(186,230,253,0.55)', glow: 'rgba(2,132,199,0.32)', shader: 'ctf' },
-  reports: { from: '#4F46E5', to: '#0F172A', rim: 'rgba(199,210,254,0.55)', glow: 'rgba(79,70,229,0.32)', shader: 'indigo' },
-  credentials: { from: '#D97706', to: '#78350F', rim: 'rgba(253,230,138,0.55)', glow: 'rgba(217,119,6,0.32)', shader: 'studio' },
-  files: { from: '#0D9488', to: '#134E4A', rim: 'rgba(153,246,228,0.55)', glow: 'rgba(13,148,136,0.32)', shader: 'ctf' },
-  ctf: { from: '#0EA5E9', to: '#312E81', rim: 'rgba(186,230,253,0.60)', glow: 'rgba(14,165,233,0.35)', shader: 'ctf' },
-  ir: { from: '#EF4444', to: '#7C2D12', rim: 'rgba(254,202,202,0.55)', glow: 'rgba(239,68,68,0.32)', shader: 'studio' },
-  schedules: { from: '#8B5CF6', to: '#312E81', rim: 'rgba(221,214,254,0.55)', glow: 'rgba(139,92,246,0.32)', shader: 'indigo' },
-  tools: { from: '#EC4899', to: '#4C1D95', rim: 'rgba(251,207,232,0.55)', glow: 'rgba(236,72,153,0.32)', shader: 'studio' },
-  skills: { from: '#059669', to: '#1E3A8A', rim: 'rgba(167,243,208,0.55)', glow: 'rgba(5,150,105,0.32)', shader: 'ctf' },
-  agents: { from: '#6366F1', to: '#0F172A', rim: 'rgba(199,210,254,0.55)', glow: 'rgba(99,102,241,0.34)', shader: 'indigo' },
-  approvals: { from: '#F59E0B', to: '#1E3A8A', rim: 'rgba(253,230,138,0.55)', glow: 'rgba(245,158,11,0.30)', shader: 'studio' },
-  audit: { from: '#0F766E', to: '#1E293B', rim: 'rgba(153,246,228,0.55)', glow: 'rgba(15,118,110,0.30)', shader: 'ctf' },
-  models: { from: '#06B6D4', to: '#312E81', rim: 'rgba(165,243,252,0.55)', glow: 'rgba(6,182,212,0.32)', shader: 'indigo' },
-  settings: { from: '#64748B', to: '#1E293B', rim: 'rgba(226,232,240,0.50)', glow: 'rgba(100,116,139,0.28)', shader: 'studio' },
+  overview: { from: '#E2500E', to: '#9A3412', rim: 'rgba(255,214,196,0.5)', glow: 'rgba(226,80,14,0.28)', shader: 'indigo' },
+  engagements: { from: '#272B33', to: '#121417', rim: 'rgba(238,241,243,0.35)', glow: 'rgba(18,20,23,0.26)', shader: 'indigo' },
+  chat: { from: '#EA580C', to: '#7C2D12', rim: 'rgba(254,215,170,0.5)', glow: 'rgba(234,88,12,0.28)', shader: 'indigo' },
+  scans: { from: '#0D9488', to: '#115E59', rim: 'rgba(153,246,228,0.5)', glow: 'rgba(13,148,136,0.28)', shader: 'ctf' },
+  missions: { from: '#334155', to: '#0F172A', rim: 'rgba(203,213,225,0.45)', glow: 'rgba(51,65,85,0.26)', shader: 'studio' },
+  activity: { from: '#059669', to: '#064E3B', rim: 'rgba(167,243,208,0.5)', glow: 'rgba(5,150,105,0.26)', shader: 'ctf' },
+  intranet: { from: '#475569', to: '#1E293B', rim: 'rgba(203,213,225,0.45)', glow: 'rgba(71,85,105,0.24)', shader: 'studio' },
+  findings: { from: '#E11D48', to: '#881337', rim: 'rgba(254,205,211,0.5)', glow: 'rgba(225,29,72,0.26)', shader: 'studio' },
+  assets: { from: '#0284C7', to: '#0C4A6E', rim: 'rgba(186,230,253,0.5)', glow: 'rgba(2,132,199,0.26)', shader: 'ctf' },
+  reports: { from: '#3F4752', to: '#121417', rim: 'rgba(226,232,240,0.42)', glow: 'rgba(63,71,82,0.24)', shader: 'indigo' },
+  credentials: { from: '#D97706', to: '#78350F', rim: 'rgba(253,230,138,0.5)', glow: 'rgba(217,119,6,0.26)', shader: 'studio' },
+  files: { from: '#0D9488', to: '#134E4A', rim: 'rgba(153,246,228,0.5)', glow: 'rgba(13,148,136,0.26)', shader: 'ctf' },
+  ctf: { from: '#0F766E', to: '#134E4A', rim: 'rgba(153,246,228,0.52)', glow: 'rgba(15,118,110,0.28)', shader: 'ctf' },
+  ir: { from: '#DC2626', to: '#7F1D1D', rim: 'rgba(254,202,202,0.5)', glow: 'rgba(220,38,38,0.26)', shader: 'studio' },
+  schedules: { from: '#C2410C', to: '#7C2D12', rim: 'rgba(254,215,170,0.5)', glow: 'rgba(194,65,12,0.26)', shader: 'indigo' },
+  tools: { from: '#0891B2', to: '#164E63', rim: 'rgba(165,243,252,0.5)', glow: 'rgba(8,145,178,0.26)', shader: 'studio' },
+  skills: { from: '#059669', to: '#065F46', rim: 'rgba(167,243,208,0.5)', glow: 'rgba(5,150,105,0.26)', shader: 'ctf' },
+  agents: { from: '#272B33', to: '#0B0D11', rim: 'rgba(238,241,243,0.38)', glow: 'rgba(18,20,23,0.26)', shader: 'indigo' },
+  approvals: { from: '#D97706', to: '#92400E', rim: 'rgba(253,230,138,0.5)', glow: 'rgba(217,119,6,0.26)', shader: 'studio' },
+  audit: { from: '#0F766E', to: '#1E293B', rim: 'rgba(153,246,228,0.5)', glow: 'rgba(15,118,110,0.26)', shader: 'ctf' },
+  models: { from: '#0284C7', to: '#1E293B', rim: 'rgba(186,230,253,0.5)', glow: 'rgba(2,132,199,0.26)', shader: 'indigo' },
+  settings: { from: '#525866', to: '#1C2026', rim: 'rgba(226,232,240,0.45)', glow: 'rgba(82,88,102,0.24)', shader: 'studio' },
 }
 
 export function ModuleTactileIcon({

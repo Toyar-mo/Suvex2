@@ -635,9 +635,9 @@ export function CtfPage() {
 
       {/* Active Race Banner */}
       {raceStatus?.running && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-editorial border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs dark:border-indigo-900 dark:bg-indigo-950/50">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge pulse className="border-indigo-300 bg-surface text-indigo-700 dark:border-indigo-800 dark:text-indigo-300">
+            <Badge pulse className="border-accent/35 bg-surface text-accent-ink">
               多模型赛跑托管中
             </Badge>
             <span className="font-mono text-ink">

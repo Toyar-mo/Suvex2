@@ -55,7 +55,7 @@ import type {
   ProviderOut,
 } from '@/types/api'
 import { Badge, Button, Drawer, EmptyState, Modal, Select } from '@/components/ui/primitives'
-import { DotWarpCanvas, MeshAuroraShader, SpotlightCard } from '@/components/ui/ShaderCanvas'
+import { DotWarpCanvas, SpotlightCard } from '@/components/ui/ShaderCanvas'
 import { SuvexAppIcon, TactileAppIcon } from '@/components/ui/AppIcons'
 import { MarkdownView } from '@/components/ui/MarkdownView'
 import { ChallengeCockpit } from '@/components/chat/ChallengeCockpit'
@@ -711,7 +711,7 @@ const LiveStreamCard = memo(function LiveStreamCard({
             </span>
           )}
           {activeTool && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-indigo-300/60 bg-indigo-50 px-2 py-0.5 font-mono text-[10px] text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-soft px-2 py-0.5 font-mono text-[10px] text-accent-ink">
               <Terminal className="h-2.5 w-2.5" />
               {activeTool}
               {toolSeconds != null ? ` · ${toolSeconds}s` : ''}
@@ -743,7 +743,7 @@ const LiveStreamCard = memo(function LiveStreamCard({
                 <span className="h-2 w-2 rounded-full bg-amber-400/80" />
                 <span className="h-2 w-2 rounded-full bg-emerald-400/80" />
               </span>
-              <Terminal className="h-3 w-3 text-indigo-400" />
+              <Terminal className="h-3 w-3 text-[#ff8e5c]" />
               实时终端输出{activeTool ? ` · ${activeTool}` : ''}
             </span>
             <button
@@ -2019,12 +2019,8 @@ export function ChatPage() {
 
       {/* Main Conversation Canvas (Pinned Header + Scrollable Stream + Pinned Composer) */}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Session Header Bar (with subtle ambient WebGL shader ribbon) */}
-        <div className="relative shrink-0 overflow-hidden border-b border-line bg-surface/95 px-4 py-2.5 backdrop-blur">
-          <div className="pointer-events-none absolute inset-0 z-0 opacity-75 dark:opacity-35">
-            <MeshAuroraShader palette={currentDetail?.challenge ? 'ctf' : 'indigo'} speed={0.55} />
-            <div className="absolute inset-0 bg-gradient-to-r from-surface/74 via-surface/58 to-surface/72 dark:from-surface/92 dark:via-surface/85 dark:to-surface/90" />
-          </div>
+        {/* Session Header Bar (Architectural Plate Ribbon) */}
+        <div className="arch-plate-header shrink-0 border-b border-line px-4 py-2.5">
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <button
@@ -2092,7 +2088,7 @@ export function ChatPage() {
                   />
                 )}
                 {currentDetail?.challenge && (
-                  <Badge className="shrink-0 border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                  <Badge className="shrink-0 border-signal/30 bg-signal-soft text-signal-ink">
                     CTF · {currentDetail.challenge.title}
                   </Badge>
                 )}
@@ -2234,7 +2230,7 @@ export function ChatPage() {
                     t.status === 'done'
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700 line-through dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
                       : t.status === 'in_progress'
-                        ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300'
+                        ? 'border-accent/30 bg-accent-soft text-accent-ink'
                         : 'border-line bg-surface text-ink-secondary',
                   )}
                 >

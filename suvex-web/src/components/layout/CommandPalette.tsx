@@ -51,8 +51,8 @@ export function CommandPalette({
       },
       {
         id: 'action-toggle-theme',
-        title: theme === 'light' ? '切换至深色工作室模式' : '切换至瓷白浅色模式',
-        subtitle: '立即切换 Editorial Studio 视觉主题',
+        title: theme === 'light' ? '切换至深色模式' : '切换至浅色模式',
+        subtitle: '切换全局明暗外观',
         group: '外观',
         path: '',
         icon: theme === 'light' ? Moon : Sun,
@@ -122,7 +122,7 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label="全局命令面板"
-        className="suvex-modal-in relative z-10 w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-surface shadow-dialog"
+        className="apple-glass suvex-modal-in relative z-10 w-full max-w-lg overflow-hidden rounded-2xl border border-line-strong/80 shadow-dialog"
       >
         <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
           <Search className="h-4 w-4 text-accent" />

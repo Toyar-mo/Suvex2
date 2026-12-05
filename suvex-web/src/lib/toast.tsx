@@ -71,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onMouseEnter={() => pauseDismiss(item.id)}
             onMouseLeave={() => scheduleDismiss(item.id, 1800)}
             className={cn(
-              'suvex-toast pointer-events-auto relative flex items-start gap-2.5 overflow-hidden rounded-xl border bg-surface/95 px-3.5 py-2.5 text-[13.5px] shadow-elevated backdrop-blur',
+              'apple-glass suvex-toast pointer-events-auto relative flex items-start gap-2.5 overflow-hidden rounded-2xl border px-3.5 py-2.5 text-[13.5px] shadow-elevated',
               item.closing ? 'suvex-toast-out' : 'suvex-toast-in',
               item.tone === 'error'
                 ? 'border-red-300 text-red-800 dark:border-red-900 dark:text-red-300'

@@ -15,8 +15,8 @@ import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { Check, ChevronDown, Loader2, X } from 'lucide-react'
 import { NAV_ITEMS, isNavActive } from '@/navigation'
-import { DotWarpCanvas, MeshAuroraShader } from '@/components/ui/ShaderCanvas'
-import { MODULE_THEMES, ModuleTactileIcon } from '@/components/ui/AppIcons'
+import { DotWarpCanvas } from '@/components/ui/ShaderCanvas'
+import { ModuleTactileIcon } from '@/components/ui/AppIcons'
 import { ScrollReveal } from '@/components/ui/MotionPrimitives'
 import { cn } from '@/lib/cn'
 
@@ -40,18 +40,18 @@ export function Button({
     <button
       disabled={disabled || loading}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-50',
+        'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] font-medium transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 disabled:pointer-events-none disabled:opacity-50',
         size === 'sm' && 'h-8 px-3 text-[13px]',
         size === 'md' && 'h-9 px-3.5 text-[13.5px]',
-        size === 'lg' && 'h-10 px-4.5 text-sm',
+        size === 'lg' && 'h-11 px-5 text-sm',
         variant === 'primary' &&
-          'bg-ink text-canvas shadow-sm hover:-translate-y-[0.5px] hover:opacity-92 hover:shadow-elevated',
+          'bg-ink text-canvas shadow-sm hover:-translate-y-[1px] hover:opacity-92 hover:shadow-elevated',
         variant === 'accent' &&
-          'bg-accent text-white shadow-sm hover:-translate-y-[0.5px] hover:opacity-95 hover:shadow-elevated',
+          'bg-accent text-white shadow-sm hover:-translate-y-[1px] hover:opacity-95 hover:shadow-[0_10px_28px_-6px_rgba(var(--accent-rgb),0.5)]',
         variant === 'secondary' &&
-          'border border-line bg-surface text-ink shadow-editorial hover:-translate-y-[0.5px] hover:border-line-strong hover:bg-subtle',
+          'border border-line-strong/80 bg-surface text-ink shadow-editorial hover:-translate-y-[1px] hover:border-line-strong hover:bg-subtle',
         variant === 'ghost' &&
-          'text-ink-secondary hover:bg-wash hover:text-ink',
+          'text-ink-secondary hover:bg-wash/80 hover:text-ink',
         variant === 'danger' &&
           'border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-950',
         className,
@@ -86,7 +86,7 @@ export function Card({
       onPointerMove={onPointerMove}
       data-spot-intensity="subtle"
       className={cn(
-        'spotlight-card rounded-editorial border border-line bg-surface shadow-editorial transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-accent/30 hover:shadow-elevated dark:hover:border-line-strong/85',
+        'spotlight-card rounded-2xl border border-line bg-surface shadow-editorial transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-line-strong hover:shadow-elevated',
         className,
       )}
     >
@@ -424,25 +424,17 @@ export function PageHeader({
   const navItem =
     (moduleId ? NAV_ITEMS.find((item) => item.id === moduleId) : undefined) ||
     NAV_ITEMS.find((item) => isNavActive(item, pathname))
-  const modTheme = (navItem && MODULE_THEMES[navItem.id]) || MODULE_THEMES.overview
 
   return (
     <ScrollReveal>
-      <header className="relative mb-4 overflow-hidden rounded-2xl border border-line bg-surface px-4 py-3.5 shadow-elevated ring-1 ring-inset ring-white/80 dark:ring-white/5 sm:mb-6 sm:px-6 sm:py-4">
-        {/* Ambient WebGL Mesh Aurora + Fluted Glass Backdrop */}
-        <div className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-75">
-          <MeshAuroraShader palette={modTheme.shader} speed={0.7} />
-          <div className="fluted-glass absolute inset-0 opacity-35 dark:opacity-25" />
-          <div className="absolute inset-0 bg-gradient-to-r from-surface/78 via-surface/48 to-surface/12 dark:from-surface/92 dark:via-surface/76 dark:to-surface/55" />
-        </div>
-
+      <header className="arch-plate-header mb-4 rounded-2xl border border-line px-4 py-3.5 shadow-editorial sm:mb-6 sm:px-6 sm:py-4">
         <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             {navItem && (
               <ModuleTactileIcon moduleId={navItem.id} icon={navItem.icon} size="md" />
             )}
             <h1 className="truncate text-lg font-semibold tracking-[-0.025em] text-ink sm:text-2xl">
-              <span className="kinetic-gradient-text">{title}</span>
+              {title}
             </h1>
           </div>
           {actions && (
@@ -627,7 +619,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          'safe-pb relative z-10 w-full overflow-hidden rounded-t-2xl border-t border-line bg-surface shadow-dialog sm:rounded-xl sm:border',
+          'safe-pb relative z-10 w-full overflow-hidden rounded-t-2xl border-t border-line-strong/80 bg-surface shadow-dialog sm:rounded-2xl sm:border',
           closing ? 'suvex-modal-out' : 'suvex-modal-in',
           maxWidth,
         )}
